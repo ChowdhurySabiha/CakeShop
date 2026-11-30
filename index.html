@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- ============================================================
+       SEO
+       Update SITE_URL below (canonical + og:url + og:image) once
+       you know your live domain, e.g. https://crumbwise.pages.dev
+       ============================================================ -->
+  <title>Home Baker Order Kit — Order Tracker &amp; Cake Pricing Templates | Crumbwise</title>
+  <meta name="description" content="A simple, beginner-friendly toolkit for home bakers: order tracker, cake pricing calculator, custom cake order form, customer message templates and a setup guide. Built for Google Sheets. No monthly subscription.">
+  <meta name="theme-color" content="#FBF7F2">
+  <link rel="canonical" href="https://crumbwise.pages.dev/">
+
+  <!-- Open Graph / social sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Crumbwise">
+  <meta property="og:title" content="Home Baker Order Kit — Run your home bakery without the chaos">
+  <meta property="og:description" content="Organize cake orders, calculate your prices and keep track of customers with one simple, beginner-friendly toolkit.">
+  <meta property="og:url" content="https://crumbwise.pages.dev/">
+  <meta property="og:image" content="https://crumbwise.pages.dev/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Home Baker Order Kit by Crumbwise: order tracker spreadsheet preview">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Home Baker Order Kit — Run your home bakery without the chaos">
+  <meta name="twitter:description" content="Order tracker, cake pricing calculator, order form, message templates and setup guide in one toolkit.">
+  <meta name="twitter:image" content="https://crumbwise.pages.dev/assets/og-image.png">
+
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+
+  <!-- Fonts: Fraunces (headings) + DM Sans (body). Free Google Fonts. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+
+  <link rel="stylesheet" href="styles.css">
+  <!-- Mark that JS is available (enables accordion collapse / reveal animations) -->
+  <script>document.documentElement.classList.add('js');</script>
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+  <!-- ============================================================
+       ICON SPRITE (Lucide icons, ISC licence) — used via <use href="#i-name">
+       ============================================================ -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+      <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+      <symbol id="i-calendar-x" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m14 14-4 4M10 14l4 4"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+      <symbol id="i-calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/></symbol>
+      <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+      <symbol id="i-messages" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+      <symbol id="i-table" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+      <symbol id="i-clipboard" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></symbol>
+      <symbol id="i-cake" viewBox="0 0 24 24"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- ============================================================
+       HEADER / NAVIGATION
+       ============================================================ -->
+  <header class="site-header" id="site-header">
+    <div class="container nav">
+      <a class="brand" href="#home" aria-label="Crumbwise, Home Baker Order Kit — back to top">
+        <img class="brand__mark" src="assets/favicon.svg" alt="" width="36" height="36">
+        <span class="brand__text">
+          <span class="brand__name">Crumbwise</span>
+          <span class="brand__tag">Home Baker Order Kit</span>
+        </span>
+      </a>
+
+      <nav class="nav__menu" id="nav-menu" aria-label="Main">
+        <ul class="nav__links">
+          <li><a class="nav__link" href="#home">Home</a></li>
+          <li><a class="nav__link" href="#included">What's Included</a></li>
+          <li><a class="nav__link" href="#how-it-works">How It Works</a></li>
+          <li><a class="nav__link" href="#pricing">Pricing</a></li>
+          <li><a class="nav__link" href="#faq">FAQ</a></li>
+        </ul>
+        <a class="btn btn--primary nav__cta" href="#pricing" data-link="checkout">Get the Kit</a>
+      </nav>
+
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
+        <svg class="icon icon--open" aria-hidden="true"><use href="#i-menu"/></svg>
+        <svg class="icon icon--close" aria-hidden="true"><use href="#i-x"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ============================================================
+         HERO
+         ============================================================ -->
+    <section class="hero" id="home" aria-labelledby="hero-title">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span>For home bakers &amp; cake artists</p>
+          <h1 class="hero__title" id="hero-title">Run Your Home Bakery Without the Chaos.</h1>
+          <p class="hero__lead">Organize cake orders, calculate your prices, and keep track of customers with one simple, beginner-friendly toolkit.</p>
+
+          <div class="hero__actions">
+            <a class="btn btn--primary btn--lg" href="#pricing" data-link="checkout">
+              Get Your Order Kit
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+            <a class="btn btn--secondary btn--lg" href="#included">Explore What's Included</a>
+          </div>
+
+          <ul class="hero__points" aria-label="Key details">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Built for Google Sheets</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>One-time price: <strong data-price>$5.99</strong></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>No monthly subscription</li>
+          </ul>
+        </div>
+
+        <!-- Hero product mockup: laptop showing the Order Tracker dashboard -->
+        <div class="hero__visual" role="img" aria-label="Preview of the Bakery Order Tracker spreadsheet showing monthly order totals, payments and a list of upcoming cake orders with their status.">
+          <div class="laptop" aria-hidden="true">
+            <div class="laptop__screen">
+              <div class="sheet">
+                <div class="sheet__titlebar">
+                  <span class="sheet__dots"><i></i><i></i><i></i></span>
+                  <span class="sheet__doc"><svg class="icon"><use href="#i-table"/></svg>Bakery Order Tracker</span>
+                </div>
+                <div class="sheet__menubar"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Data</span></div>
+                <div class="sheet__formula"><span class="sheet__cell-ref">G7</span><span class="sheet__fx">fx</span><span>=E7-F7</span></div>
+
+                <div class="sheet__body">
+                  <div class="kpis">
+                    <div class="kpi"><span class="kpi__label">Orders this month</span><span class="kpi__value">24</span><span class="kpi__delta">6 due this week</span></div>
+                    <div class="kpi"><span class="kpi__label">Advance received</span><span class="kpi__value">$640</span><span class="kpi__delta">18 paid</span></div>
+                    <div class="kpi"><span class="kpi__label">Balance due</span><span class="kpi__value kpi__value--rose">$410</span><span class="kpi__delta">9 pending</span></div>
+                    <div class="kpi kpi--hide-sm"><span class="kpi__label">Next delivery</span><span class="kpi__value">Sat 12</span><span class="kpi__delta">2 cakes</span></div>
+                  </div>
+
+                  <div class="grid-table">
+                    <div class="grid-table__row grid-table__row--head">
+                      <span>#</span><span>Customer</span><span>Cake</span><span>Delivery</span><span>Status</span><span class="num">Advance</span><span class="num">Balance</span>
+                    </div>
+                    <div class="grid-table__row"><span class="muted">1042</span><span>Nadia K.</span><span>2-tier floral</span><span>Sat 12 Dec</span><span><b class="chip chip--confirmed">Confirmed</b></span><span class="num">$60</span><span class="num">$60</span></div>
+                    <div class="grid-table__row"><span class="muted">1043</span><span>Emma L.</span><span>Chocolate drip</span><span>Sat 12 Dec</span><span><b class="chip chip--baking">Baking</b></span><span class="num">$35</span><span class="num">$35</span></div>
+                    <div class="grid-table__row"><span class="muted">1044</span><span>Rafi H.</span><span>Number cake</span><span>Sun 13 Dec</span><span><b class="chip chip--quoted">Quoted</b></span><span class="num">—</span><span class="num">$48</span></div>
+                    <div class="grid-table__row"><span class="muted">1045</span><span>Sofia M.</span><span>Cupcakes ×24</span><span>Tue 15 Dec</span><span><b class="chip chip--ready">Ready</b></span><span class="num">$42</span><span class="num">$0</span></div>
+                    <div class="grid-table__row"><span class="muted">1046</span><span>Tania A.</span><span>Bento cake</span><span>Wed 16 Dec</span><span><b class="chip chip--enquiry">Enquiry</b></span><span class="num">—</span><span class="num">—</span></div>
+                  </div>
+                </div>
+
+                <div class="sheet__tabs"><span class="is-active">Dashboard</span><span>Orders</span><span>Pricing</span><span>Calendar</span></div>
+              </div>
+            </div>
+            <div class="laptop__base"></div>
+          </div>
+
+          <!-- Floating detail cards -->
+          <div class="float-card float-card--price" aria-hidden="true">
+            <span class="float-card__icon"><svg class="icon"><use href="#i-calculator"/></svg></span>
+            <span>
+              <span class="float-card__label">Suggested price</span>
+              <span class="float-card__value">$84.50</span>
+            </span>
+          </div>
+          <div class="float-card float-card--due" aria-hidden="true">
+            <span class="float-card__icon float-card__icon--rose"><svg class="icon"><use href="#i-clock"/></svg></span>
+            <span>
+              <span class="float-card__label">Due tomorrow</span>
+              <span class="float-card__value float-card__value--sm">2-tier floral · Nadia K.</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Where bakers come from: positioning strip (no fabricated claims) -->
+      <div class="container">
+        <p class="hero__strip">
+          Made for bakers who currently take orders through
+          <span>Facebook</span><span>Instagram</span><span>WhatsApp</span><span>notebooks</span><span>&amp; spreadsheets</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PROBLEM
+         ============================================================ -->
+    <section class="section section--tint" id="problems" aria-labelledby="problems-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">The problem</p>
+          <h2 class="section-title" id="problems-title">Running a Home Bakery Shouldn't Feel This Complicated.</h2>
+          <p class="section-lead">When orders arrive through DMs, calls and comments, the details end up scattered. Sound familiar?</p>
+        </header>
+
+        <ul class="problem-grid">
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg></span>
+            <h3>Losing track of enquiries</h3>
+            <p>Customer requests get buried under new messages, and some never get a reply.</p>
+          </li>
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-calendar-x"/></svg></span>
+            <h3>Forgetting delivery dates</h3>
+            <p>Dates live in chats and notebooks, so a busy weekend can catch you off guard.</p>
+          </li>
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+            <h3>Confusing payments</h3>
+            <p>Who paid an advance? What's the remaining balance? It's hard to remember.</p>
+          </li>
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-calculator"/></svg></span>
+            <h3>Slow price calculations</h3>
+            <p>Working out ingredients, packaging and your time for every quote takes ages.</p>
+          </li>
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></span>
+            <h3>Answering the same questions</h3>
+            <p>Flavours, sizes, prices, payment details: typed out again for every customer.</p>
+          </li>
+          <li class="problem-card reveal">
+            <span class="icon-badge"><svg class="icon" aria-hidden="true"><use href="#i-messages"/></svg></span>
+            <h3>Too many conversations</h3>
+            <p>One order, spread across three apps. Finding the cake design reference is a hunt.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         SOLUTION / WHAT'S INCLUDED
+         ============================================================ -->
+    <section class="section" id="included" aria-labelledby="included-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">What's included</p>
+          <h2 class="section-title" id="included-title">Everything Organized in One Place.</h2>
+          <p class="section-lead">Five ready-to-use tools that work together: take the order, price it, track it and keep your customer updated, all without new software to learn.</p>
+        </header>
+
+        <div class="bento">
+
+          <!-- 01 Order Tracker -->
+          <article class="tool tool--tracker reveal">
+            <div class="tool__head">
+              <span class="tool__num">01</span>
+              <span class="tool__type"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg>Google Sheets</span>
+            </div>
+            <h3 class="tool__title">Bakery Order Tracker</h3>
+            <p class="tool__desc">Every order in one sheet, from first enquiry to final delivery.</p>
+            <ul class="checklist checklist--cols">
+              <li>Customer details</li>
+              <li>Order status</li>
+              <li>Delivery dates</li>
+              <li>Advance payments</li>
+              <li>Remaining balances</li>
+            </ul>
+            <div class="tool__visual mini-tracker" aria-hidden="true">
+              <div class="mini-tracker__row mini-tracker__row--head"><span>Customer</span><span>Delivery</span><span>Status</span><span class="num">Balance</span></div>
+              <div class="mini-tracker__row"><span>Nadia K.</span><span>12 Dec</span><span><b class="chip chip--confirmed">Confirmed</b></span><span class="num">$60</span></div>
+              <div class="mini-tracker__row"><span>Emma L.</span><span>12 Dec</span><span><b class="chip chip--baking">Baking</b></span><span class="num">$35</span></div>
+              <div class="mini-tracker__row"><span>Sofia M.</span><span>15 Dec</span><span><b class="chip chip--ready">Ready</b></span><span class="num">$0</span></div>
+            </div>
+          </article>
+
+          <!-- 02 Pricing Calculator -->
+          <article class="tool tool--pricing reveal">
+            <div class="tool__head">
+              <span class="tool__num">02</span>
+              <span class="tool__type"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg>Google Sheets</span>
+            </div>
+            <h3 class="tool__title">Cake Pricing Calculator</h3>
+            <p class="tool__desc">Price with confidence by seeing exactly what each cake costs you.</p>
+            <ul class="checklist">
+              <li>Ingredient &amp; packaging costs</li>
+              <li>Labour costs</li>
+              <li>Additional expenses</li>
+              <li>Estimated selling price</li>
+            </ul>
+            <div class="tool__visual mini-cost" aria-hidden="true">
+              <div class="mini-cost__bar">
+                <span style="--w:38%" class="seg seg--1"></span>
+                <span style="--w:10%" class="seg seg--2"></span>
+                <span style="--w:36%" class="seg seg--3"></span>
+                <span style="--w:16%" class="seg seg--4"></span>
+              </div>
+              <div class="mini-cost__legend">
+                <span><i class="seg--1"></i>Ingredients</span><span><i class="seg--2"></i>Packaging</span><span><i class="seg--3"></i>Labour</span><span><i class="seg--4"></i>Extras</span>
+              </div>
+              <div class="mini-cost__total"><span>Suggested price</span><strong>$84.50</strong></div>
+            </div>
+          </article>
+
+          <!-- 03 Order Form -->
+          <article class="tool tool--form reveal">
+            <div class="tool__head">
+              <span class="tool__num">03</span>
+              <span class="tool__type"><svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>Google Forms / Tally</span>
+            </div>
+            <h3 class="tool__title">Custom Cake Order Form</h3>
+            <p class="tool__desc">Collect every detail up front instead of chasing it in chats.</p>
+            <ul class="checklist">
+              <li>Customer information</li>
+              <li>Cake flavour &amp; size</li>
+              <li>Design reference</li>
+              <li>Occasion</li>
+              <li>Delivery requirements</li>
+            </ul>
+            <div class="tool__visual mini-form" aria-hidden="true">
+              <div class="mini-form__field"><span>Flavour</span><div class="mini-form__input">Vanilla &amp; raspberry <svg class="icon"><use href="#i-chevron-down"/></svg></div></div>
+              <div class="mini-form__split">
+                <div class="mini-form__field"><span>Size</span><div class="mini-form__input">8 inch</div></div>
+                <div class="mini-form__field"><span>Occasion</span><div class="mini-form__input">Birthday</div></div>
+              </div>
+              <div class="mini-form__upload">Design reference.jpg</div>
+            </div>
+          </article>
+
+          <!-- 04 Message Templates -->
+          <article class="tool tool--messages reveal">
+            <div class="tool__head">
+              <span class="tool__num">04</span>
+              <span class="tool__type"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copy &amp; paste</span>
+            </div>
+            <h3 class="tool__title">Customer Message Templates</h3>
+            <p class="tool__desc">Polished replies for every stage of an order, ready to paste.</p>
+            <ul class="checklist">
+              <li>Quotations</li>
+              <li>Order confirmations</li>
+              <li>Advance-payment reminders</li>
+              <li>Delivery confirmations</li>
+            </ul>
+            <div class="tool__visual mini-chat" aria-hidden="true">
+              <div class="bubble bubble--in">Hi! How much for an 8" birthday cake?</div>
+              <div class="bubble bubble--out">Hi Nadia, thank you for your enquiry! Your 8" vanilla &amp; raspberry cake comes to <b>$84.50</b>. A 50% advance confirms your date…</div>
+            </div>
+          </article>
+
+          <!-- 05 Setup Guide -->
+          <article class="tool tool--guide reveal">
+            <div class="tool__head">
+              <span class="tool__num">05</span>
+              <span class="tool__type"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>PDF guide</span>
+            </div>
+            <h3 class="tool__title">Beginner Setup Guide</h3>
+            <p class="tool__desc">Clear, step-by-step instructions. No technical knowledge needed.</p>
+            <ul class="checklist">
+              <li>Installation instructions</li>
+              <li>How to use each spreadsheet</li>
+              <li>How to customize the templates</li>
+            </ul>
+            <div class="tool__visual mini-guide" aria-hidden="true">
+              <div class="mini-guide__page">
+                <span class="mini-guide__kicker">Step 2</span>
+                <span class="mini-guide__h">Make your own copy</span>
+                <span class="mini-guide__line"></span>
+                <span class="mini-guide__line mini-guide__line--short"></span>
+                <span class="mini-guide__step is-done"><i></i>Open the template link</span>
+                <span class="mini-guide__step is-done"><i></i>File → Make a copy</span>
+                <span class="mini-guide__step"><i></i>Add your bakery name</span>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PRODUCT PREVIEW (tabbed, interactive)
+         ============================================================ -->
+    <section class="section section--tint" id="preview" aria-labelledby="preview-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">Product preview</p>
+          <h2 class="section-title" id="preview-title">See What You'll Actually Be Working With.</h2>
+          <p class="section-lead">These previews show the layout of the toolkit with sample data. Your copy starts clean, ready for your own orders.</p>
+        </header>
+
+        <div class="preview reveal">
+          <div class="tabs" role="tablist" aria-label="Product previews">
+            <button class="tab" role="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="true">
+              <svg class="icon" aria-hidden="true"><use href="#i-table"/></svg>Dashboard
+            </button>
+            <button class="tab" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true"><use href="#i-clipboard"/></svg>Customer orders
+            </button>
+            <button class="tab" role="tab" id="tab-calculator" aria-controls="panel-calculator" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true"><use href="#i-calculator"/></svg>Cost calculator
+            </button>
+            <button class="tab" role="tab" id="tab-status" aria-controls="panel-status" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true"><use href="#i-cake"/></svg>Status tracker
+            </button>
+            <button class="tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">
+              <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>Delivery calendar
+            </button>
+          </div>
+
+          <!-- Panel: Dashboard -->
+          <div class="tabpanel" role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" tabindex="0">
+            <p class="tabpanel__caption">An at-a-glance view of your month: orders, payments collected and what's coming up next.</p>
+            <div class="app" role="img" aria-label="Order management dashboard with monthly totals, a weekly orders chart, payment status breakdown and upcoming deliveries.">
+              <div class="app__bar" aria-hidden="true"><span class="sheet__dots"><i></i><i></i><i></i></span><span class="app__title">Bakery Order Tracker — Dashboard</span><span class="app__pill">December</span></div>
+              <div class="app__body dash" aria-hidden="true">
+                <div class="dash__kpis">
+                  <div class="kpi"><span class="kpi__label">Total orders</span><span class="kpi__value">24</span><span class="kpi__delta">this month</span></div>
+                  <div class="kpi"><span class="kpi__label">Order value</span><span class="kpi__value">$1,860</span><span class="kpi__delta">booked</span></div>
+                  <div class="kpi"><span class="kpi__label">Collected</span><span class="kpi__value">$1,450</span><span class="kpi__delta">advances + paid</span></div>
+                  <div class="kpi"><span class="kpi__label">Balance due</span><span class="kpi__value kpi__value--rose">$410</span><span class="kpi__delta">9 orders</span></div>
+                </div>
+                <div class="dash__row">
+                  <div class="panel dash__chart">
+                    <span class="panel__title">Orders per week</span>
+                    <div class="bars">
+                      <div class="bars__col"><span style="--h:45%"></span><em>Wk 1</em></div>
+                      <div class="bars__col"><span style="--h:70%"></span><em>Wk 2</em></div>
+                      <div class="bars__col"><span style="--h:95%" class="is-peak"></span><em>Wk 3</em></div>
+                      <div class="bars__col"><span style="--h:60%"></span><em>Wk 4</em></div>
+                      <div class="bars__col"><span style="--h:25%" class="is-future"></span><em>Wk 5</em></div>
+                    </div>
+                  </div>
+                  <div class="panel dash__donut">
+                    <span class="panel__title">Payment status</span>
+                    <div class="donut"><div class="donut__ring"></div><div class="donut__center"><strong>78%</strong><span>collected</span></div></div>
+                    <ul class="legend">
+                      <li><i class="lg-1"></i>Paid in full <b>11</b></li>
+                      <li><i class="lg-2"></i>Advance paid <b>7</b></li>
+                      <li><i class="lg-3"></i>Unpaid <b>6</b></li>
+                    </ul>
+                  </div>
+                  <div class="panel dash__upcoming">
+                    <span class="panel__title">Upcoming deliveries</span>
+                    <ul class="upcoming">
+                      <li><span class="date-chip"><b>12</b>Sat</span><span><strong>2-tier floral</strong><em>Nadia K. · 3:00 pm</em></span><b class="chip chip--confirmed">Confirmed</b></li>
+                      <li><span class="date-chip"><b>12</b>Sat</span><span><strong>Chocolate drip</strong><em>Emma L. · 5:30 pm</em></span><b class="chip chip--baking">Baking</b></li>
+                      <li><span class="date-chip"><b>13</b>Sun</span><span><strong>Number cake</strong><em>Rafi H. · Pickup</em></span><b class="chip chip--quoted">Quoted</b></li>
+                      <li><span class="date-chip"><b>15</b>Tue</span><span><strong>Cupcakes ×24</strong><em>Sofia M. · 11:00 am</em></span><b class="chip chip--ready">Ready</b></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Customer orders table -->
+          <div class="tabpanel" role="tabpanel" id="panel-orders" aria-labelledby="tab-orders" tabindex="0" hidden>
+            <p class="tabpanel__caption">Every order in one row: who it's for, where they contacted you, what they ordered and what they still owe.</p>
+            <div class="app">
+              <div class="app__bar" aria-hidden="true"><span class="sheet__dots"><i></i><i></i><i></i></span><span class="app__title">Bakery Order Tracker — Orders</span><span class="app__pill">8 of 24 rows</span></div>
+              <div class="app__body">
+                <div class="toolbar" aria-hidden="true">
+                  <span class="toolbar__search"><svg class="icon"><use href="#i-search"/></svg>Search orders…</span>
+                  <span class="toolbar__pill is-active">All</span><span class="toolbar__pill">This week</span><span class="toolbar__pill">Balance due</span>
+                  <span class="toolbar__filter"><svg class="icon"><use href="#i-filter"/></svg>Filter</span>
+                </div>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Sample customer order table (scrollable)">
+                  <table class="data-table">
+                    <caption class="sr-only">Sample customer orders</caption>
+                    <thead>
+                      <tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Channel</th><th scope="col">Cake</th><th scope="col">Occasion</th><th scope="col">Delivery</th><th scope="col" class="num">Total</th><th scope="col" class="num">Advance</th><th scope="col" class="num">Balance</th><th scope="col">Status</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td class="muted">#1042</td><td>Nadia K.</td><td><span class="channel">Instagram</span></td><td>2-tier floral, 8"+6"</td><td>Wedding</td><td>Sat 12 Dec</td><td class="num">$120</td><td class="num">$60</td><td class="num">$60</td><td><b class="chip chip--confirmed">Confirmed</b></td></tr>
+                      <tr><td class="muted">#1043</td><td>Emma L.</td><td><span class="channel">WhatsApp</span></td><td>Chocolate drip, 8"</td><td>Birthday</td><td>Sat 12 Dec</td><td class="num">$70</td><td class="num">$35</td><td class="num">$35</td><td><b class="chip chip--baking">Baking</b></td></tr>
+                      <tr><td class="muted">#1044</td><td>Rafi H.</td><td><span class="channel">Facebook</span></td><td>Number cake "30"</td><td>Birthday</td><td>Sun 13 Dec</td><td class="num">$48</td><td class="num">—</td><td class="num">$48</td><td><b class="chip chip--quoted">Quoted</b></td></tr>
+                      <tr><td class="muted">#1045</td><td>Sofia M.</td><td><span class="channel">WhatsApp</span></td><td>Cupcakes ×24</td><td>Office party</td><td>Tue 15 Dec</td><td class="num">$42</td><td class="num">$42</td><td class="num">$0</td><td><b class="chip chip--ready">Ready</b></td></tr>
+                      <tr><td class="muted">#1046</td><td>Tania A.</td><td><span class="channel">Instagram</span></td><td>Bento cake</td><td>Anniversary</td><td>Wed 16 Dec</td><td class="num">$22</td><td class="num">—</td><td class="num">—</td><td><b class="chip chip--enquiry">Enquiry</b></td></tr>
+                      <tr><td class="muted">#1047</td><td>James O.</td><td><span class="channel">Phone</span></td><td>Red velvet, 10"</td><td>Christmas</td><td>Fri 18 Dec</td><td class="num">$95</td><td class="num">$45</td><td class="num">$50</td><td><b class="chip chip--confirmed">Confirmed</b></td></tr>
+                      <tr><td class="muted">#1048</td><td>Mitu S.</td><td><span class="channel">Facebook</span></td><td>Lotus cheesecake</td><td>Family dinner</td><td>Sat 19 Dec</td><td class="num">$55</td><td class="num">$25</td><td class="num">$30</td><td><b class="chip chip--confirmed">Confirmed</b></td></tr>
+                      <tr><td class="muted">#1039</td><td>Priya D.</td><td><span class="channel">Instagram</span></td><td>Baby shower cake</td><td>Baby shower</td><td>Sun 6 Dec</td><td class="num">$88</td><td class="num">$44</td><td class="num">$0</td><td><b class="chip chip--delivered">Delivered</b></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Cost calculator (working demo) -->
+          <div class="tabpanel" role="tabpanel" id="panel-calculator" aria-labelledby="tab-calculator" tabindex="0" hidden>
+            <p class="tabpanel__caption">Try it: change the numbers to see how the pricing calculator works out a selling price. (Nothing you type is saved or sent anywhere.)</p>
+            <div class="app">
+              <div class="app__bar" aria-hidden="true"><span class="sheet__dots"><i></i><i></i><i></i></span><span class="app__title">Cake Pricing Calculator</span><span class="app__pill">Live demo</span></div>
+              <div class="app__body calc">
+                <form class="calc__inputs" id="calc-form" novalidate>
+                  <p class="calc__heading">Costs for one cake</p>
+                  <div class="field">
+                    <label for="calc-ingredients">Ingredients</label>
+                    <div class="field__money"><span class="field__prefix" data-currency-symbol>$</span><input id="calc-ingredients" name="ingredients" type="number" inputmode="decimal" min="0" step="0.5" value="24"></div>
+                  </div>
+                  <div class="field">
+                    <label for="calc-packaging">Packaging (box, board)</label>
+                    <div class="field__money"><span class="field__prefix" data-currency-symbol>$</span><input id="calc-packaging" name="packaging" type="number" inputmode="decimal" min="0" step="0.5" value="6"></div>
+                  </div>
+                  <div class="field__split">
+                    <div class="field">
+                      <label for="calc-hours">Hours of work</label>
+                      <input id="calc-hours" name="hours" type="number" inputmode="decimal" min="0" step="0.5" value="3">
+                    </div>
+                    <div class="field">
+                      <label for="calc-rate">Hourly rate</label>
+                      <div class="field__money"><span class="field__prefix" data-currency-symbol>$</span><input id="calc-rate" name="rate" type="number" inputmode="decimal" min="0" step="0.5" value="8"></div>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="calc-extras">Additional expenses (gas, toppers, delivery)</label>
+                    <div class="field__money"><span class="field__prefix" data-currency-symbol>$</span><input id="calc-extras" name="extras" type="number" inputmode="decimal" min="0" step="0.5" value="5"></div>
+                  </div>
+                  <div class="field">
+                    <label for="calc-markup">Profit markup: <output id="calc-markup-out" for="calc-markup">25%</output></label>
+                    <input id="calc-markup" name="markup" type="range" min="0" max="100" step="5" value="25">
+                  </div>
+                </form>
+
+                <div class="calc__result" aria-live="polite">
+                  <p class="calc__heading">Breakdown</p>
+                  <dl class="calc__lines">
+                    <div><dt>Ingredients</dt><dd id="out-ingredients">$24.00</dd></div>
+                    <div><dt>Packaging</dt><dd id="out-packaging">$6.00</dd></div>
+                    <div><dt>Labour</dt><dd id="out-labour">$24.00</dd></div>
+                    <div><dt>Additional</dt><dd id="out-extras">$5.00</dd></div>
+                    <div class="calc__subtotal"><dt>Total cost</dt><dd id="out-cost">$59.00</dd></div>
+                    <div><dt>Profit</dt><dd id="out-profit">$14.75</dd></div>
+                  </dl>
+                  <div class="calc__price">
+                    <span>Suggested selling price</span>
+                    <strong id="out-price">$73.75</strong>
+                  </div>
+                  <p class="calc__note">A simplified demo of the idea behind the Cake Pricing Calculator template.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Status tracker (kanban) -->
+          <div class="tabpanel" role="tabpanel" id="panel-status" aria-labelledby="tab-status" tabindex="0" hidden>
+            <p class="tabpanel__caption">Follow every cake from enquiry to delivery, so you always know what needs your attention next.</p>
+            <div class="app" role="img" aria-label="Order status tracker with columns for Enquiry, Quoted, Confirmed, Baking and Ready, each holding sample order cards.">
+              <div class="app__bar" aria-hidden="true"><span class="sheet__dots"><i></i><i></i><i></i></span><span class="app__title">Bakery Order Tracker — Status</span><span class="app__pill">This week</span></div>
+              <div class="app__body" aria-hidden="true">
+                <div class="kanban">
+                  <div class="kanban__col"><div class="kanban__head"><b class="chip chip--enquiry">Enquiry</b><span>2</span></div>
+                    <div class="kcard"><strong>Bento cake</strong><span>Tania A. · 16 Dec</span></div>
+                    <div class="kcard"><strong>Unicorn cake, 6"</strong><span>Lina R. · 20 Dec</span></div>
+                  </div>
+                  <div class="kanban__col"><div class="kanban__head"><b class="chip chip--quoted">Quoted</b><span>1</span></div>
+                    <div class="kcard"><strong>Number cake "30"</strong><span>Rafi H. · 13 Dec</span><em class="kcard__due">Awaiting advance</em></div>
+                  </div>
+                  <div class="kanban__col"><div class="kanban__head"><b class="chip chip--confirmed">Confirmed</b><span>3</span></div>
+                    <div class="kcard"><strong>2-tier floral</strong><span>Nadia K. · 12 Dec</span><em class="kcard__money">$60 due</em></div>
+                    <div class="kcard"><strong>Red velvet, 10"</strong><span>James O. · 18 Dec</span><em class="kcard__money">$50 due</em></div>
+                    <div class="kcard"><strong>Lotus cheesecake</strong><span>Mitu S. · 19 Dec</span><em class="kcard__money">$30 due</em></div>
+                  </div>
+                  <div class="kanban__col"><div class="kanban__head"><b class="chip chip--baking">Baking</b><span>1</span></div>
+                    <div class="kcard"><strong>Chocolate drip</strong><span>Emma L. · 12 Dec</span><em class="kcard__money">$35 due</em></div>
+                  </div>
+                  <div class="kanban__col"><div class="kanban__head"><b class="chip chip--ready">Ready</b><span>1</span></div>
+                    <div class="kcard"><strong>Cupcakes ×24</strong><span>Sofia M. · 15 Dec</span><em class="kcard__paid">Paid in full</em></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel: Delivery calendar -->
+          <div class="tabpanel" role="tabpanel" id="panel-calendar" aria-labelledby="tab-calendar" tabindex="0" hidden>
+            <p class="tabpanel__caption">See your busy days coming before you accept another order for the same weekend.</p>
+            <div class="app" role="img" aria-label="Delivery calendar for December showing sample cake deliveries on the 6th, 12th, 13th, 15th, 16th, 18th, 19th and 24th.">
+              <div class="app__bar" aria-hidden="true"><span class="sheet__dots"><i></i><i></i><i></i></span><span class="app__title">Bakery Order Tracker — Calendar</span><span class="app__pill">December 2026</span></div>
+              <div class="app__body" aria-hidden="true">
+                <div class="cal">
+                  <div class="cal__dow"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                  <div class="cal__grid">
+                    <div class="cal__day is-out"><b>30</b></div>
+                    <div class="cal__day"><b>1</b></div>
+                    <div class="cal__day"><b>2</b></div>
+                    <div class="cal__day"><b>3</b></div>
+                    <div class="cal__day"><b>4</b></div>
+                    <div class="cal__day"><b>5</b></div>
+                    <div class="cal__day"><b>6</b><span class="ev ev--delivered">Baby shower</span></div>
+
+                    <div class="cal__day"><b>7</b></div>
+                    <div class="cal__day"><b>8</b></div>
+                    <div class="cal__day"><b>9</b></div>
+                    <div class="cal__day"><b>10</b></div>
+                    <div class="cal__day"><b>11</b></div>
+                    <div class="cal__day is-busy"><b>12</b><span class="ev ev--confirmed">2-tier floral</span><span class="ev ev--baking">Choc drip</span></div>
+                    <div class="cal__day"><b>13</b><span class="ev ev--quoted">Number cake</span></div>
+
+                    <div class="cal__day is-today"><b>14</b></div>
+                    <div class="cal__day"><b>15</b><span class="ev ev--ready">Cupcakes ×24</span></div>
+                    <div class="cal__day"><b>16</b><span class="ev ev--enquiry">Bento cake</span></div>
+                    <div class="cal__day"><b>17</b></div>
+                    <div class="cal__day"><b>18</b><span class="ev ev--confirmed">Red velvet</span></div>
+                    <div class="cal__day"><b>19</b><span class="ev ev--confirmed">Cheesecake</span></div>
+                    <div class="cal__day"><b>20</b><span class="ev ev--enquiry">Unicorn cake</span></div>
+
+                    <div class="cal__day"><b>21</b></div>
+                    <div class="cal__day"><b>22</b></div>
+                    <div class="cal__day"><b>23</b></div>
+                    <div class="cal__day is-busy"><b>24</b><span class="ev ev--confirmed">Yule log ×3</span><span class="ev ev--confirmed">Fruit cake</span></div>
+                    <div class="cal__day"><b>25</b></div>
+                    <div class="cal__day"><b>26</b></div>
+                    <div class="cal__day"><b>27</b></div>
+
+                    <div class="cal__day"><b>28</b></div>
+                    <div class="cal__day"><b>29</b></div>
+                    <div class="cal__day"><b>30</b></div>
+                    <div class="cal__day"><b>31</b></div>
+                    <div class="cal__day is-out"><b>1</b></div>
+                    <div class="cal__day is-out"><b>2</b></div>
+                    <div class="cal__day is-out"><b>3</b></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="preview__note">Preview images use made-up sample orders. Layouts may be refined in the final templates.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         HOW IT WORKS
+         ============================================================ -->
+    <section class="section" id="how-it-works" aria-labelledby="how-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">How it works</p>
+          <h2 class="section-title" id="how-title">Three Simple Steps to Get Started.</h2>
+          <p class="section-lead">No installation, no new app to learn. If you can use a spreadsheet, you can use this kit.</p>
+        </header>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step__num" aria-hidden="true">1</span>
+            <h3>Purchase and download</h3>
+            <p>Complete your purchase and receive the toolkit as a digital download, including links to every template and the setup guide.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step__num" aria-hidden="true">2</span>
+            <h3>Make your own copies</h3>
+            <p>Copy the templates into your own Google account with one click, then add your bakery name, flavours and prices.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step__num" aria-hidden="true">3</span>
+            <h3>Start organizing</h3>
+            <p>Log your next enquiry, send your first templated quote, and watch your week come together in one place.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         PRICING
+         ============================================================ -->
+    <section class="section section--tint" id="pricing" aria-labelledby="pricing-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="eyebrow">Pricing</p>
+          <h2 class="section-title" id="pricing-title">One Simple Price. Everything Included.</h2>
+          <p class="section-lead">Pay once, keep the version you buy. No subscription, no recurring fees.</p>
+        </header>
+
+        <div class="price-card reveal">
+          <div class="price-card__main">
+            <span class="badge">Introductory price</span>
+            <h3 class="price-card__name" data-product-name>Home Baker Order Kit</h3>
+            <p class="price-card__amount">
+              <span class="price-card__value" data-price>$5.99</span>
+              <span class="price-card__per">one-time</span>
+            </p>
+            <p class="price-card__sub">Experimental launch pricing while the kit is new. Price shown in <span data-currency-code>USD</span>.</p>
+
+            <a class="btn btn--primary btn--lg btn--block" href="#pricing" data-link="checkout">
+              Get Your Order Kit
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+            </a>
+            <p class="price-card__fine">You'll complete payment on our checkout partner's secure page. Download details are provided after purchase.</p>
+          </div>
+
+          <div class="price-card__features">
+            <p class="price-card__label">The toolkit</p>
+            <ul class="checklist checklist--strong">
+              <li>Bakery Order Tracker</li>
+              <li>Cake Pricing Calculator</li>
+              <li>Custom Cake Order Form</li>
+              <li>Customer Message Templates</li>
+              <li>Beginner Setup Guide (PDF)</li>
+            </ul>
+            <p class="price-card__label">Also included</p>
+            <ul class="checklist">
+              <li>Lifetime access to the purchased version</li>
+              <li>Beginner-friendly instructions</li>
+              <li>Digital download</li>
+              <li>No monthly subscription</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FREE SAMPLE
+         ============================================================ -->
+    <section class="section" id="sample" aria-labelledby="sample-title">
+      <div class="container sample">
+        <div class="sample__copy reveal">
+          <p class="eyebrow">Free sample</p>
+          <h2 class="section-title" id="sample-title">Try the Order Tracker Before You Buy.</h2>
+          <p class="section-lead">Download a free sample of the Bakery Order Tracker and see exactly how it's built before you decide.</p>
+          <ul class="checklist">
+            <li>A view-only sample of the Orders sheet</li>
+            <li>Example orders so you can see how it fills up</li>
+            <li>Status and payment columns, ready to explore</li>
+          </ul>
+          <div class="sample__actions">
+            <a class="btn btn--primary" href="#sample" data-link="sample">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              Download Free Sample
+            </a>
+            <a class="btn btn--ghost" href="#preview">
+              <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+              View previews
+            </a>
+          </div>
+        </div>
+
+        <div class="sample__visual reveal" role="img" aria-label="Sample version of the order tracker, shown as a spreadsheet with a Sample label.">
+          <div class="sample-sheet" aria-hidden="true">
+            <span class="sample-sheet__ribbon">Free sample</span>
+            <div class="sample-sheet__head"><svg class="icon"><use href="#i-table"/></svg>Order Tracker — Sample</div>
+            <div class="sample-sheet__cols"><span></span><span>A</span><span>B</span><span>C</span><span>D</span></div>
+            <div class="sample-sheet__row sample-sheet__row--h"><span>1</span><span>Customer</span><span>Cake</span><span>Delivery</span><span>Status</span></div>
+            <div class="sample-sheet__row"><span>2</span><span>Nadia K.</span><span>Floral</span><span>12 Dec</span><span><b class="chip chip--confirmed">Confirmed</b></span></div>
+            <div class="sample-sheet__row"><span>3</span><span>Emma L.</span><span>Drip</span><span>12 Dec</span><span><b class="chip chip--baking">Baking</b></span></div>
+            <div class="sample-sheet__row"><span>4</span><span>Rafi H.</span><span>Number</span><span>13 Dec</span><span><b class="chip chip--quoted">Quoted</b></span></div>
+            <div class="sample-sheet__row"><span>5</span><span>Sofia M.</span><span>Cupcakes</span><span>15 Dec</span><span><b class="chip chip--ready">Ready</b></span></div>
+            <div class="sample-sheet__row is-faded"><span>6</span><span></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FAQ
+         ============================================================ -->
+    <section class="section section--tint" id="faq" aria-labelledby="faq-title">
+      <div class="container faq">
+        <header class="section-head section-head--left reveal">
+          <p class="eyebrow">FAQ</p>
+          <h2 class="section-title" id="faq-title">Questions, Answered.</h2>
+          <p class="section-lead">Can't find what you're looking for? Email us at <a class="text-link" href="#" data-link="email" data-email-text>hello@example.com</a>.</p>
+        </header>
+
+        <div class="accordion reveal">
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-1" id="faq-1-btn">
+                What is included in the Home Baker Order Kit?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-1" role="region" aria-labelledby="faq-1-btn">
+              <div class="accordion__inner"><p>Five tools: a Bakery Order Tracker and a Cake Pricing Calculator (both Google Sheets templates), a Custom Cake Order Form template (for Google Forms or Tally), a set of Customer Message Templates for quotes, confirmations, payment reminders and deliveries, and a Beginner Setup Guide in PDF format.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-2" id="faq-2-btn">
+                Do I need technical knowledge?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-2" role="region" aria-labelledby="faq-2-btn">
+              <div class="accordion__inner"><p>No. If you can type into a spreadsheet cell, you can use the kit. The formulas are already set up, and the setup guide walks you through every step with plain instructions.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-3" id="faq-3-btn">
+                Does it work with Google Sheets?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-3" role="region" aria-labelledby="faq-3-btn">
+              <div class="accordion__inner"><p>Yes. The spreadsheet templates are designed for Google Sheets, which is free with a Google account. You may be able to open them in other spreadsheet apps, but some formatting or formulas could behave differently, so we recommend using Google Sheets.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-4" id="faq-4-btn">
+                Can I customize the templates?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-4" role="region" aria-labelledby="faq-4-btn">
+              <div class="accordion__inner"><p>Yes. Once you make your own copy, it's yours to edit: add your bakery name, change flavours and sizes, rename statuses, adjust colours and rewrite the message templates in your own voice. The guide explains how.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-5" id="faq-5-btn">
+                Is this suitable for beginners?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-5" role="region" aria-labelledby="faq-5-btn">
+              <div class="accordion__inner"><p>Yes, it was designed with beginners in mind, especially bakers who currently manage orders through Facebook, Instagram, WhatsApp or a notebook and want a simple next step.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-6" id="faq-6-btn">
+                Do I need to pay a monthly subscription?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-6" role="region" aria-labelledby="faq-6-btn">
+              <div class="accordion__inner"><p>No. The kit is a one-time purchase of <strong data-price>$5.99</strong>. You keep access to the version you buy. Google Sheets and Google Forms are free to use with a Google account, and Tally offers a free plan.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-7" id="faq-7-btn">
+                How will I receive the product?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-7" role="region" aria-labelledby="faq-7-btn">
+              <div class="accordion__inner"><p>It's a digital product. After your purchase is completed, you'll get access to a download containing the setup guide and the links you need to copy each template. Nothing is shipped physically.</p></div>
+            </div>
+          </div>
+
+          <div class="accordion__item">
+            <h3 class="accordion__heading">
+              <button class="accordion__trigger" type="button" aria-expanded="false" aria-controls="faq-8" id="faq-8-btn">
+                Can I use it for my home bakery?
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </button>
+            </h3>
+            <div class="accordion__panel" id="faq-8" role="region" aria-labelledby="faq-8-btn">
+              <div class="accordion__inner"><p>Absolutely. That's exactly what it's for. You can use the templates to run your own home bakery or small cake business. Please don't resell or redistribute the templates themselves.</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         FINAL CTA
+         ============================================================ -->
+    <section class="final-cta" aria-labelledby="final-title">
+      <div class="container final-cta__inner reveal">
+        <h2 class="final-cta__title" id="final-title">Spend Less Time Managing Orders. Focus More on Baking.</h2>
+        <p class="final-cta__lead">Give your home bakery a simpler and more organized way to work.</p>
+        <div class="final-cta__actions">
+          <a class="btn btn--light btn--lg" href="#pricing" data-link="checkout">
+            Get Your Home Baker Order Kit
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+          </a>
+          <span class="final-cta__price">One-time <span data-price>$5.99</span> · No subscription</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================
+       FOOTER
+       ============================================================ -->
+  <footer class="site-footer">
+    <div class="container footer__grid">
+      <div class="footer__brand">
+        <a class="brand brand--footer" href="#home">
+          <img class="brand__mark" src="assets/favicon.svg" alt="" width="36" height="36">
+          <span class="brand__text">
+            <span class="brand__name">Crumbwise</span>
+            <span class="brand__tag">Home Baker Order Kit</span>
+          </span>
+        </a>
+        <p>Simple, beginner-friendly templates that help home bakers organize custom cake orders, calculate prices and manage customers.</p>
+      </div>
+
+      <nav class="footer__col" aria-label="Footer">
+        <p class="footer__title">Explore</p>
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#included">What's Included</a></li>
+          <li><a href="#preview">Product Preview</a></li>
+          <li><a href="#how-it-works">How It Works</a></li>
+          <li><a href="#pricing">Pricing</a></li>
+        </ul>
+      </nav>
+
+      <div class="footer__col">
+        <p class="footer__title">Support</p>
+        <ul>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#sample">Free Sample</a></li>
+          <li><a href="#" data-link="email">Contact</a></li>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms &amp; Conditions</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer__bottom">
+      <p>&copy; <span data-year>2026</span> Crumbwise. All rights reserved.</p>
+      <p>Google Sheets and Google Forms are trademarks of Google LLC. Crumbwise is not affiliated with Google or Tally.</p>
+    </div>
+  </footer>
+
+  <!-- Small notice shown when a placeholder link is clicked (for the site owner) -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
