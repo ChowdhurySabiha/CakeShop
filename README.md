@@ -1,0 +1,134 @@
+# Crumbwise — Home Baker Order Kit
+
+Storefront website for **Home Baker Order Kit**, a digital toolkit for home bakers
+(order tracker, cake pricing calculator, custom cake order form, customer message
+templates and a beginner setup guide).
+
+It is a plain static site: **HTML + CSS + vanilla JavaScript**. There is no build step,
+no framework, no backend and no database, and it collects no customer data.
+
+```
+/
+├── index.html      # The whole landing page (all sections)
+├── styles.css      # Design tokens at the top, then components and sections
+├── script.js       # CONFIG (price, links, email) + all interactions
+├── privacy.html    # Placeholder: replace with your real policy
+├── terms.html      # Placeholder: replace with your real terms
+├── 404.html        # Shown by Cloudflare Pages for unknown URLs
+├── _headers        # Security and caching headers for Cloudflare Pages
+└── assets/
+    ├── favicon.svg
+    └── og-image.png   # 1200×630 image used when the link is shared
+```
+
+---
+
+## 1. Change the price, links and email (one place)
+
+Open `script.js`. The `CONFIG` object at the top controls everything:
+
+```js
+const CONFIG = {
+  productName: "Home Baker Order Kit",
+  brandName: "Crumbwise",
+  price: 5.99,
+  currency: "USD",          // ISO code: USD, BDT, GBP, EUR…
+  locale: "en-US",          // number formatting, e.g. "en-BD" for Bangladesh
+  checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
+  sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
+  contactEmail: "hello@example.com",
+  openLinksInNewTab: false,
+};
+```
+
+- **Price** updates the hero, pricing card, FAQ and final CTA automatically.
+  Whole numbers are shown without decimals (e.g. `price: 650, currency: "BDT"` shows `৳650`).
+- **checkoutUrl**: paste your product link from a digital-product platform
+  (for example Gumroad, Lemon Squeezy or Payhip; pick one that supports your country
+  and payout method). Every "Get the Kit" button uses it.
+- **sampleDownloadUrl**: paste a link to your free sample (for example a Google Sheets
+  "make a copy" link, `https://docs.google.com/spreadsheets/d/FILE_ID/copy`).
+- While a link still contains `YOUR-` or `example.com`, clicking the button shows a small
+  notice instead of going anywhere, so you can't accidentally publish a broken link.
+
+> The page also contains `$5.99` written in the HTML as a no-JavaScript fallback. JavaScript
+> overwrites it with your CONFIG value, so you don't need to edit it.
+
+## 2. Before you publish: checklist
+
+- [ ] Set `checkoutUrl`, `sampleDownloadUrl` and `contactEmail` in `script.js`.
+- [ ] Replace `https://crumbwise.pages.dev/` in the `<head>` of `index.html`
+      (canonical, `og:url`, `og:image`, `twitter:image`) with your real domain.
+- [ ] Replace the placeholder text in `privacy.html` and `terms.html`.
+- [ ] Update the product previews once the real templates are final (they're HTML/CSS
+      mockups in `index.html` inside the `#preview` section).
+
+## 3. Run it locally
+
+You only need a browser. Either double-click `index.html`, or (better, so links
+behave like a real server) run a tiny local server from the project folder:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open http://localhost:8080. If you have Node.js instead of Python:
+
+```bash
+npx serve .
+```
+
+## 4. Deploy for free on Cloudflare Pages
+
+**Option A: connect GitHub (auto-deploys on every push)**
+
+1. Push this repository to GitHub.
+2. Log in to the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**.
+3. Choose this repository and the branch you want to publish.
+4. Build settings: **Framework preset: None**, **Build command:** *(leave empty)*,
+   **Build output directory:** `/`.
+5. Click **Save and Deploy**. You'll get a free `https://<project-name>.pages.dev` URL.
+6. Optional: add your own domain under the project's **Custom domains** tab.
+
+**Option B: upload the folder directly (no Git)**
+
+1. Go to **Workers & Pages → Create → Pages → Upload assets**.
+2. Name the project and drag in the project folder (it must contain `index.html` at the top level).
+3. Deploy. To update later, upload a new version in the same project.
+
+**Option C: command line**
+
+```bash
+npx wrangler pages deploy . --project-name=crumbwise
+```
+
+Cloudflare Pages' free plan is enough for this site. `_headers` is applied automatically,
+and `404.html` is used for unknown pages.
+
+## 5. Planning a Bangladesh edition and an international edition
+
+The site is written so a second edition is mostly a copy-and-edit job:
+
+- Price, currency and locale are in `CONFIG` (e.g. `price: 650, currency: "BDT", locale: "en-BD"`).
+  The cost-calculator demo uses the same currency automatically.
+- Easiest approach: copy `index.html` → `bd/index.html`, adjust wording and examples
+  (bKash/Nagad payment reminders, local occasions, sample prices in the mockups), and give
+  that page its own small `CONFIG` override, or a copy of `script.js` with different values.
+- Mockup amounts inside the previews are written as plain text in `index.html`,
+  so you can localise them per edition.
+
+## 6. Design system quick reference (`styles.css`)
+
+| Token | Use |
+| --- | --- |
+| `--bg`, `--bg-tint`, `--surface` | Cream page, alternate sections, cards |
+| `--ink`, `--ink-2` | Main and secondary text (both pass WCAG AA on all backgrounds) |
+| `--cocoa`, `--cocoa-deep` | Primary buttons, dark sections |
+| `--blush`, `--rose` | Soft accent background, accent text |
+| `.btn--primary / --secondary / --ghost / --light` | Button styles |
+| `.chip--enquiry … --delivered` | Order status colours used in all mockups |
+| `.section`, `.section--tint`, `.section-head`, `.container` | Layout |
+
+Icons are a small inline SVG sprite from [Lucide](https://lucide.dev) (ISC licence) at the top
+of `index.html`, so no icon library is downloaded.
+Fonts: Fraunces + DM Sans from Google Fonts (free).
