@@ -59,8 +59,8 @@ const CONFIG = {
 ## 2. Before you publish: checklist
 
 - [ ] Set `checkoutUrl`, `sampleDownloadUrl` and `contactEmail` in `script.js`.
-- [ ] Replace `https://crumbwise.pages.dev/` in the `<head>` of `index.html`
-      (canonical, `og:url`, `og:image`, `twitter:image`) with your real domain.
+- [x] Live at https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev/ (set in the `<head>` of `index.html`: canonical, `og:url`,
+      `og:image`, `twitter:image`). Update all four if you move to a custom domain.
 - [ ] Replace the placeholder text in `privacy.html` and `terms.html`.
 - [ ] Update the product previews once the real templates are final (they're HTML/CSS
       mockups in `index.html` inside the `#preview` section).
