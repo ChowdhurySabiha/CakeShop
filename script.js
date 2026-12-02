@@ -124,7 +124,8 @@ function applyConfig() {
     }
   });
 
-  // Structured data (helps search engines show the price)
+  // Structured data (helps search engines show the price). Home page only.
+  if (!document.getElementById("pricing")) return;
   const ld = document.createElement("script");
   ld.type = "application/ld+json";
   ld.textContent = JSON.stringify({
