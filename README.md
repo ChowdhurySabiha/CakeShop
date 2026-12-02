@@ -14,8 +14,10 @@ no framework, no backend and no database, and it collects no customer data.
 ├── script.js       # CONFIG (price, links, email) + all interactions
 ├── privacy.html    # Placeholder: replace with your real policy
 ├── terms.html      # Placeholder: replace with your real terms
-├── 404.html        # Shown by Cloudflare Pages for unknown URLs
-├── _headers        # Security and caching headers for Cloudflare Pages
+├── 404.html        # Shown by Cloudflare for unknown URLs
+├── _headers        # Security and caching headers (applied by Cloudflare)
+├── wrangler.jsonc  # Cloudflare Workers config: serve this folder as a static site
+├── .assetsignore   # Files Cloudflare should not publish
 └── assets/
     ├── favicon.svg
     └── og-image.png   # 1200×630 image used when the link is shared
@@ -78,32 +80,36 @@ Then open http://localhost:8080. If you have Node.js instead of Python:
 npx serve .
 ```
 
-## 4. Deploy for free on Cloudflare Pages
+## 4. Deploy for free on Cloudflare
 
-**Option A: connect GitHub (auto-deploys on every push)**
+Cloudflare's dashboard now creates a **Worker** for Git-connected sites. `wrangler.jsonc`
+tells it to serve this folder as a static website (with `404.html` for unknown pages), and
+`.assetsignore` keeps `README.md`, config and git files from being published.
 
-1. Push this repository to GitHub.
-2. Log in to the Cloudflare dashboard, go to **Workers & Pages → Create → Pages → Connect to Git**.
-3. Choose this repository and the branch you want to publish.
-4. Build settings: **Framework preset: None**, **Build command:** *(leave empty)*,
-   **Build output directory:** `/`.
-5. Click **Save and Deploy**. You'll get a free `https://<project-name>.pages.dev` URL.
-6. Optional: add your own domain under the project's **Custom domains** tab.
+**Connect GitHub (auto-deploys on every push to `main`)**
 
-**Option B: upload the folder directly (no Git)**
+1. Cloudflare dashboard → **Workers & Pages** → **Create application** → **From Git repository**.
+2. Connect GitHub and choose the account that owns the repo (`ChowdhurySabiha`), then select `CakeShop`.
+3. Settings:
+   - **Project / Worker name:** `crumbwise` (must match `"name"` in `wrangler.jsonc`; if you pick
+     another name, change it there too)
+   - **Production branch:** `main`
+   - **Build command:** leave empty
+   - **Deploy command:** `npx wrangler deploy` (the default)
+   - **Root directory:** `/`
+4. Deploy. The site is published at `https://crumbwise.<your-subdomain>.workers.dev`.
+   Add your own domain later under the Worker's **Settings → Domains & Routes**.
 
-1. Go to **Workers & Pages → Create → Pages → Upload assets**.
-2. Name the project and drag in the project folder (it must contain `index.html` at the top level).
-3. Deploy. To update later, upload a new version in the same project.
+**Without Git:** **Create application → Upload your static files**, then drag in the project
+folder (with `index.html` at the top level). Updates mean uploading again.
 
-**Option C: command line**
+**Command line:**
 
 ```bash
-npx wrangler pages deploy . --project-name=crumbwise
+npx wrangler deploy
 ```
 
-Cloudflare Pages' free plan is enough for this site. `_headers` is applied automatically,
-and `404.html` is used for unknown pages.
+`_headers` (security and caching headers) is applied automatically.
 
 ## 5. Planning a Bangladesh edition and an international edition
 

@@ -1,0 +1,11 @@
+// Cloudflare Workers config: serves this folder as a static website.
+// "name" must match the Worker's name in the Cloudflare dashboard.
+{
+  "name": "crumbwise",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": ".",
+    // Show 404.html for unknown pages
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,9 @@
+# Files that should NOT be published as part of the website (gitignore syntax)
+.git
+.github
+.wrangler
+node_modules
+README.md
+wrangler.jsonc
+.assetsignore
+.gitignore
