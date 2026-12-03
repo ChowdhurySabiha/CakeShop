@@ -33,18 +33,22 @@ Open `script.js`. The `CONFIG` object at the top controls everything:
 const CONFIG = {
   productName: "Home Baker Order Kit",
   brandName: "Crumbwise",
-  price: 5.99,
-  currency: "USD",          // ISO code: USD, BDT, GBP, EUR…
-  locale: "en-US",          // number formatting, e.g. "en-BD" for Bangladesh
+  price: 650,
+  currency: "BDT",          // ISO code: BDT, USD, GBP, EUR…
+  locale: "en-BD",          // number formatting ("en-US" for dollars)
+  decimals: 0,              // 0 for taka (৳650), 2 for dollars ($5.99)
   checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
   sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
-  contactEmail: "hello@example.com",
+  contactEmail: "crumbwise.business@gmail.com",
   openLinksInNewTab: false,
 };
 ```
 
 - **Price** updates the hero, pricing card, FAQ and final CTA automatically.
-  Whole numbers are shown without decimals (e.g. `price: 650, currency: "BDT"` shows `৳650`).
+  It also sets the currency used in the cost-calculator demo. To sell in dollars instead, use
+  `price: 5.99, currency: "USD", locale: "en-US", decimals: 2`.
+- The amounts inside the product previews (sample orders) are written in taka directly in
+  `index.html`. Change them there if you switch currency.
 - **checkoutUrl**: paste your product link from a digital-product platform
   (for example Gumroad, Lemon Squeezy or Payhip; pick one that supports your country
   and payout method). Every "Get the Kit" button uses it.
@@ -53,12 +57,13 @@ const CONFIG = {
 - While a link still contains `YOUR-` or `example.com`, clicking the button shows a small
   notice instead of going anywhere, so you can't accidentally publish a broken link.
 
-> The page also contains `$5.99` written in the HTML as a no-JavaScript fallback. JavaScript
+> The page also contains `৳650` written in the HTML as a no-JavaScript fallback. JavaScript
 > overwrites it with your CONFIG value, so you don't need to edit it.
 
 ## 2. Before you publish: checklist
 
-- [ ] Set `checkoutUrl`, `sampleDownloadUrl` and `contactEmail` in `script.js`.
+- [x] `contactEmail` set in `script.js`.
+- [ ] Set `checkoutUrl` and `sampleDownloadUrl` in `script.js`.
 - [x] Live at https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev/ (set in the `<head>` of `index.html`: canonical, `og:url`,
       `og:image`, `twitter:image`). Update all four if you move to a custom domain.
 - [ ] Replace the placeholder text in `privacy.html` and `terms.html`.

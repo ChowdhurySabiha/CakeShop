@@ -12,19 +12,21 @@ const CONFIG = {
   productName: "Home Baker Order Kit",
   brandName: "Crumbwise",
 
-  // Price as a number. The currency code is an ISO 4217 code (USD, BDT, GBP, EUR…).
-  price: 5.99,
-  currency: "USD",
-  // Locale controls number formatting, e.g. "en-US" → $5.99, "en-BD" → BDT 650.00
-  locale: "en-US",
+  // Price as a number. The currency code is an ISO 4217 code (BDT, USD, GBP, EUR…).
+  price: 650,
+  currency: "BDT",
+  // Locale controls number formatting: "en-BD" → ৳650, "en-US" → $5.99
+  locale: "en-BD",
+  // Decimal places for all amounts (price + calculator): 0 for taka, 2 for dollars.
+  decimals: 0,
 
   // ⚠️ PLACEHOLDERS: replace with your real links before launch.
-  // Checkout: your product page on Gumroad, Lemon Squeezy, Payhip, etc.
+  // Checkout: your payment page (bKash / card payment link, or a store like Payhip).
   checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
   // Free sample: e.g. a Google Sheets "make a copy" link or a file link.
   sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
   // Contact email shown in the FAQ and footer.
-  contactEmail: "hello@example.com",
+  contactEmail: "crumbwise.business@gmail.com",
 
   // Open checkout / sample links in a new tab?
   openLinksInNewTab: false,
@@ -46,7 +48,14 @@ function isPlaceholder(url) {
 
 /** Format a number as money using CONFIG.locale and CONFIG.currency. */
 function formatMoney(value, opts = {}) {
-  const base = { style: "currency", currency: CONFIG.currency, ...opts };
+  const digits = Number.isInteger(CONFIG.decimals) ? CONFIG.decimals : 2;
+  const base = {
+    style: "currency",
+    currency: CONFIG.currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    ...opts,
+  };
   try {
     // "narrowSymbol" gives $ / ৳ / £ rather than "US$" / "BDT"
     return new Intl.NumberFormat(CONFIG.locale, { ...base, currencyDisplay: "narrowSymbol" }).format(value);
@@ -55,7 +64,7 @@ function formatMoney(value, opts = {}) {
     return new Intl.NumberFormat(CONFIG.locale, base).format(value);
   } catch (err) {
     // Invalid locale/currency: fall back to a plain number
-    return `${CONFIG.currency} ${Number(value).toFixed(2)}`;
+    return `${CONFIG.currency} ${Number(value).toFixed(digits)}`;
   }
 }
 
@@ -76,8 +85,7 @@ function currencySymbol() {
    1. Apply CONFIG to the page
    ================================================================= */
 function applyConfig() {
-  // Whole-number prices (e.g. 650) are shown without decimals
-  const priceText = formatMoney(CONFIG.price, Number.isInteger(CONFIG.price) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {});
+  const priceText = formatMoney(CONFIG.price);
 
   $$("[data-price]").forEach((el) => { el.textContent = priceText; });
   $$("[data-product-name]").forEach((el) => { el.textContent = CONFIG.productName; });
