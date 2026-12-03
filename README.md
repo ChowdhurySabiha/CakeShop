@@ -5,6 +5,9 @@ bakers. The landing page is public. Members subscribe with their email, get a li
 their account, and then use the tools online:
 
 - **Order Tracker**: orders, dashboard, calendar (busy days), statuses you can rename.
+- **Pricing Calculator**: ingredient prices, hourly rate, overhead, markup and delivery charges set
+  once; price a cake from its recipe, save cakes to reuse, copy a price message for the customer,
+  and turn a price into an order (or set an existing order's total).
 - **Order Form**: each baker gets a public link (`/order/<their-bakery>`) that customers fill
   in. Requests land in the baker's orders as "Enquiry".
 
@@ -31,7 +34,7 @@ Built with **plain HTML/CSS/JS** plus one **Cloudflare Worker** (`src/worker.js`
 │   ├── admin.js              # Admin area
 │   └── order-form.js         # Public order form
 ├── src/worker.js             # API: accounts, sessions, billing, orders, settings, public form
-├── migrations/0001_init.sql  # Database tables
+├── migrations/               # Database tables (applied in order on each deploy)
 ├── wrangler.jsonc            # Worker + D1 + settings (price, trial length, test mode)
 ├── _headers                  # Security and caching headers
 └── .assetsignore             # Files that must not be published (src, migrations, README…)

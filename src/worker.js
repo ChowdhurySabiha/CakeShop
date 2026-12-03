@@ -38,7 +38,37 @@ const DEFAULT_SETTINGS = {
     deliveryAreas: ["Pickup", "Delivery inside my area", "Delivery outside my area"],
     thankYou: "Thank you! We've received your cake request and will reply with a price soon. If you have a design photo, please send it to us on WhatsApp or Messenger.",
   },
+  // Pricing Calculator
+  pricing: {
+    hourlyRate: 150,
+    overhead: 200,
+    markupPercent: 25,
+    roundTo: 50,
+    delivery: [
+      { name: "Pickup", charge: 0 },
+      { name: "Inside my area", charge: 100 },
+      { name: "Outside my area", charge: 200 },
+    ],
+  },
+  // Sample prices: members replace them with what they pay
+  ingredients: [
+    { name: "Flour", packSize: 1000, unit: "g", packPrice: 80 },
+    { name: "Sugar", packSize: 1000, unit: "g", packPrice: 140 },
+    { name: "Icing sugar", packSize: 500, unit: "g", packPrice: 120 },
+    { name: "Butter", packSize: 200, unit: "g", packPrice: 300 },
+    { name: "Eggs", packSize: 30, unit: "pcs", packPrice: 420 },
+    { name: "Milk", packSize: 1000, unit: "ml", packPrice: 100 },
+    { name: "Oil", packSize: 1000, unit: "ml", packPrice: 200 },
+    { name: "Cocoa powder", packSize: 200, unit: "g", packPrice: 360 },
+    { name: "Dark chocolate", packSize: 500, unit: "g", packPrice: 500 },
+    { name: "Whipping cream", packSize: 1000, unit: "ml", packPrice: 600 },
+    { name: "Baking powder", packSize: 100, unit: "g", packPrice: 60 },
+    { name: "Vanilla essence", packSize: 30, unit: "ml", packPrice: 90 },
+    { name: "Food colour", packSize: 20, unit: "ml", packPrice: 80 },
+  ],
 };
+const MAX_INGREDIENTS = 200;
+const MAX_RECIPES = 300;
 
 // ------------------------------------------------------------------ entry
 export default {
@@ -87,6 +117,8 @@ async function api(request, env, url) {
     ["GET", "/api/orders", listOrders],
     ["POST", "/api/orders", createOrder],
     ["POST", "/api/account/delete", deleteAccount],
+    ["GET", "/api/recipes", listRecipes],
+    ["POST", "/api/recipes", createRecipe],
     ["GET", "/api/admin/overview", adminOverview],
     ["GET", "/api/admin/users", adminUsers],
     ["GET", "/api/admin/payments", adminPayments],
@@ -98,6 +130,10 @@ async function api(request, env, url) {
   if ((m = path.match(/^\/api\/orders\/(\d+)$/))) {
     if (method === "PUT") return updateOrder(request, env, Number(m[1]));
     if (method === "DELETE") return deleteOrder(request, env, Number(m[1]));
+  }
+  if ((m = path.match(/^\/api\/recipes\/(\d+)$/))) {
+    if (method === "PUT") return updateRecipe(request, env, Number(m[1]));
+    if (method === "DELETE") return deleteRecipe(request, env, Number(m[1]));
   }
   if ((m = path.match(/^\/api\/admin\/users\/(\d+)(?:\/([a-z-]+))?$/))) {
     const id = Number(m[1]);
@@ -534,7 +570,13 @@ async function listPayments(request, env) {
 async function loadSettings(env, userId) {
   const row = await env.DB.prepare("SELECT data FROM settings WHERE user_id = ?").bind(userId).first();
   const saved = row ? JSON.parse(row.data) : {};
-  return { ...DEFAULT_SETTINGS, ...saved, form: { ...DEFAULT_SETTINGS.form, ...(saved.form || {}) } };
+  return {
+    ...DEFAULT_SETTINGS,
+    ...saved,
+    form: { ...DEFAULT_SETTINGS.form, ...(saved.form || {}) },
+    pricing: { ...DEFAULT_SETTINGS.pricing, ...(saved.pricing || {}) },
+    ingredients: Array.isArray(saved.ingredients) ? saved.ingredients : DEFAULT_SETTINGS.ingredients,
+  };
 }
 
 function cleanList(list, maxItems = 30, maxLen = 60) {
@@ -581,11 +623,105 @@ async function putSettings(request, env) {
       }
     }
   }
+  if (data.pricing && typeof data.pricing === "object") {
+    const p = data.pricing;
+    if ("hourlyRate" in p) s.pricing.hourlyRate = num(p.hourlyRate, 0, 100000, s.pricing.hourlyRate);
+    if ("overhead" in p) s.pricing.overhead = num(p.overhead, 0, 100000, s.pricing.overhead);
+    if ("markupPercent" in p) s.pricing.markupPercent = num(p.markupPercent, 0, 500, s.pricing.markupPercent);
+    if ("roundTo" in p) s.pricing.roundTo = num(p.roundTo, 1, 1000, s.pricing.roundTo);
+    if ("delivery" in p) {
+      if (!Array.isArray(p.delivery)) fail(400, "Invalid delivery charges.");
+      const seen = new Set();
+      s.pricing.delivery = p.delivery.slice(0, 20).map((d) => ({ name: str(d && d.name, 60), charge: money(d && d.charge) || 0 }))
+        .filter((d) => d.name && !seen.has(d.name.toLowerCase()) && seen.add(d.name.toLowerCase()));
+    }
+  }
+  if ("ingredients" in data) s.ingredients = cleanIngredients(data.ingredients);
   await env.DB.prepare("INSERT OR REPLACE INTO settings (user_id, data) VALUES (?, ?)").bind(user.id, JSON.stringify(s)).run();
   if ("name" in data && str(data.name, 80)) {
     await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(str(data.name, 80), user.id).run();
   }
   return json({ settings: s });
+}
+
+function amount(v, max = 1000000) {
+  if (v === "" || v === null || v === undefined) return null;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max) fail(400, "Amounts must be numbers of 0 or more.");
+  return Math.round(n * 100) / 100;
+}
+
+function cleanIngredients(list) {
+  if (!Array.isArray(list)) fail(400, "Invalid ingredients list.");
+  if (list.length > MAX_INGREDIENTS) fail(400, `You can save up to ${MAX_INGREDIENTS} ingredients.`);
+  const seen = new Set();
+  return list.map((i) => {
+    const name = str(i && i.name, 60);
+    if (!name) fail(400, "Every ingredient needs a name.");
+    if (seen.has(name.toLowerCase())) fail(400, `"${name}" is in your list twice.`);
+    seen.add(name.toLowerCase());
+    const packSize = amount(i.packSize);
+    if (!packSize) fail(400, `Please enter the pack size for ${name}.`);
+    const packPrice = money(i.packPrice);
+    if (packPrice === null) fail(400, `Please enter the pack price for ${name}.`);
+    return { name, packSize, unit: str(i.unit, 10) || "g", packPrice };
+  });
+}
+
+// ------------------------------------------------------------------ pricing calculator: saved cakes
+function readRecipe(data) {
+  const name = str(data.name, 100);
+  if (!name) fail(400, "Please give this cake a name.");
+  const d = data.data && typeof data.data === "object" ? data.data : {};
+  const rows = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+  const recipe = {
+    ingredients: rows(d.ingredients, 60).map((r) => ({ name: str(r && r.name, 60), amount: amount(r && r.amount) }))
+      .filter((r) => r.name),
+    ingredientsTotal: money(d.ingredientsTotal),
+    decorations: rows(d.decorations, 30).map((r) => ({ name: str(r && r.name, 80), cost: money(r && r.cost) }))
+      .filter((r) => r.name || r.cost),
+    hours: amount(d.hours, 500),
+    overhead: money(d.overhead),
+    markupPercent: amount(d.markupPercent, 500),
+    delivery: str(d.delivery, 60),
+  };
+  return { name, json: JSON.stringify(recipe) };
+}
+
+const parseRecipe = (r) => ({ id: r.id, name: r.name, data: JSON.parse(r.data), updatedAt: r.updated_at });
+
+async function listRecipes(request, env) {
+  const user = await requireMember(request, env);
+  const { results } = await env.DB.prepare("SELECT * FROM recipes WHERE user_id = ? ORDER BY name COLLATE NOCASE LIMIT ?")
+    .bind(user.id, MAX_RECIPES).all();
+  return json({ recipes: results.map(parseRecipe) });
+}
+
+async function createRecipe(request, env) {
+  const user = await requireMember(request, env);
+  const r = readRecipe(await body(request));
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM recipes WHERE user_id = ?").bind(user.id).first();
+  if (count.n >= MAX_RECIPES) fail(400, `You can save up to ${MAX_RECIPES} cakes. Please delete some you don't use.`);
+  const now = Date.now();
+  const row = await env.DB.prepare("INSERT INTO recipes (user_id, name, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING *")
+    .bind(user.id, r.name, r.json, now, now).first();
+  return json({ recipe: parseRecipe(row) }, 201);
+}
+
+async function updateRecipe(request, env, id) {
+  const user = await requireMember(request, env);
+  const r = readRecipe(await body(request));
+  const row = await env.DB.prepare("UPDATE recipes SET name = ?, data = ?, updated_at = ? WHERE id = ? AND user_id = ? RETURNING *")
+    .bind(r.name, r.json, Date.now(), id, user.id).first();
+  if (!row) fail(404, "That saved cake wasn't found.");
+  return json({ recipe: parseRecipe(row) });
+}
+
+async function deleteRecipe(request, env, id) {
+  const user = await requireMember(request, env);
+  const res = await env.DB.prepare("DELETE FROM recipes WHERE id = ? AND user_id = ?").bind(id, user.id).run();
+  if (!res.meta.changes) fail(404, "That saved cake wasn't found.");
+  return json({ ok: true });
 }
 
 // ------------------------------------------------------------------ orders
