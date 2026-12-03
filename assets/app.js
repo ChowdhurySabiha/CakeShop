@@ -73,6 +73,7 @@
     const res = await fetch("/api/me", { credentials: "same-origin" });
     if (!res.ok) { location.href = "/login"; return false; }
     state.user = (await res.json()).user;
+    if (state.user.role === "admin") { location.replace("/admin/"); return false; }
     document.querySelector("[data-user-name]").textContent = state.user.name;
     document.querySelector("[data-user-email]").textContent = state.user.email;
     return true;

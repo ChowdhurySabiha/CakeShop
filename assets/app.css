@@ -221,3 +221,23 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .app-user { display: none; }
   .app-top .brand__tag { display: none; }
 }
+
+/* ---------------------------------------------------------------- admin */
+.chip--trial     { background: var(--st-delivered-bg); color: var(--st-delivered-fg); }
+.chip--active    { background: var(--st-ready-bg);     color: var(--st-ready-fg); }
+.chip--due       { background: var(--st-quoted-bg);    color: var(--st-quoted-fg); }
+.chip--suspended { background: #FBE4E1;                color: #8A2B22; }
+.kpi__sub { font-size: var(--fs-xs); color: var(--ink-2); margin-top: 2px; }
+.kpis--money .kpi { background: var(--surface-2); }
+.table--static tbody tr { cursor: default; }
+.table--static tbody tr:hover { background: transparent; }
+.table tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+.plain-list { list-style: disc; padding-left: 20px; display: grid; gap: 4px; color: var(--ink-2); font-size: var(--fs-sm); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px 20px; }
+.facts dt { font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600; }
+.facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.back-link { display: inline-block; margin-bottom: 10px; font-size: var(--fs-sm); }
+.link-box { display: flex; gap: 8px; margin-top: 12px; }
+.link-box .input { flex: 1; min-width: 0; font-size: var(--fs-xs); }
+.privacy-note { font-size: var(--fs-xs); color: var(--ink-2); margin-top: 18px; }

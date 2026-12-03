@@ -87,6 +87,9 @@ async function api(request, env, url) {
     ["GET", "/api/orders", listOrders],
     ["POST", "/api/orders", createOrder],
     ["POST", "/api/account/delete", deleteAccount],
+    ["GET", "/api/admin/overview", adminOverview],
+    ["GET", "/api/admin/users", adminUsers],
+    ["GET", "/api/admin/payments", adminPayments],
   ];
   for (const [m, p, handler] of routes) {
     if (m === method && p === path) return handler(request, env, url);
@@ -95,6 +98,12 @@ async function api(request, env, url) {
   if ((m = path.match(/^\/api\/orders\/(\d+)$/))) {
     if (method === "PUT") return updateOrder(request, env, Number(m[1]));
     if (method === "DELETE") return deleteOrder(request, env, Number(m[1]));
+  }
+  if ((m = path.match(/^\/api\/admin\/users\/(\d+)(?:\/([a-z-]+))?$/))) {
+    const id = Number(m[1]);
+    const action = m[2] || "";
+    if (method === "GET" && !action) return adminUser(request, env, id);
+    if (method === "POST" && ADMIN_ACTIONS[action]) return ADMIN_ACTIONS[action](request, env, id, url);
   }
   if ((m = path.match(/^\/api\/public\/form\/([a-z0-9-]{3,60})$/))) {
     if (method === "GET") return publicForm(env, m[1]);
@@ -212,12 +221,20 @@ const testMode = (env) => String(env.TEST_MODE).toLowerCase() === "true";
 const price = (env) => Number(env.PRICE_BDT || 650);
 const trialDays = (env) => Number(env.TRIAL_DAYS || 30);
 
+// state: "trial" | "active" | "due" | "suspended" | "admin"
 function billing(user, env) {
   const now = Date.now();
   const accessUntil = Math.max(user.trial_ends_at, user.paid_until || 0);
-  const active = now < accessUntil;
+  const isAdmin = user.role === "admin";
+  const suspended = !isAdmin && Boolean(user.suspended_at);
+  const active = isAdmin || (!suspended && now < accessUntil);
+  let state = "trial";
+  if (isAdmin) state = "admin";
+  else if (suspended) state = "suspended";
+  else if (now >= accessUntil) state = "due";
+  else if (user.paid_until && user.paid_until > user.trial_ends_at) state = "active";
   return {
-    state: !active ? "due" : user.paid_until && user.paid_until > user.trial_ends_at ? "active" : "trial",
+    state,
     active,
     trialEndsAt: user.trial_ends_at,
     paidUntil: user.paid_until,
@@ -264,7 +281,7 @@ async function currentUser(request, env) {
   const token = readCookie(request, "cw_session");
   if (!token) return null;
   return env.DB.prepare(
-    "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?"
+    "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.suspended_at IS NULL"
   ).bind(await sha256(token), Date.now()).first();
 }
 
@@ -280,6 +297,14 @@ async function requireMember(request, env) {
   if (!billing(user, env).active) fail(402, "Your subscription is due. Renew it to keep using your account.");
   return user;
 }
+
+async function requireAdmin(request, env) {
+  const user = await requireUser(request, env);
+  if (user.role !== "admin") fail(403, "This page is for the Crumbwise admin only.");
+  return user;
+}
+
+const SUSPENDED_MESSAGE = "Your account has been suspended. Please contact crumbwise.business@gmail.com.";
 
 // ------------------------------------------------------------------ email
 async function sendEmail(env, to, subject, text, html) {
@@ -316,13 +341,21 @@ ${paragraphs.map((p) => `<p>${esc(p)}</p>`).join("")}
 
 // Creates a one-time link and emails it. In test mode without an email key,
 // the link is returned so the flow can be tried without email.
-async function issueLink(env, url, email, purpose) {
+const LINK_HOURS = { signup: 48, reset: 1 };
+
+async function createLink(env, url, email, purpose) {
   const token = randomToken();
-  const hours = purpose === "signup" ? 48 : 1;
   await env.DB.prepare("INSERT INTO tokens (token_hash, email, purpose, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(await sha256(token), email, purpose, Date.now() + hours * 60 * 60 * 1000).run();
+    .bind(await sha256(token), email, purpose, Date.now() + LINK_HOURS[purpose] * 60 * 60 * 1000).run();
   const page = purpose === "signup" ? "/create-account" : "/reset-password";
-  const link = `${url.origin}${page}?token=${token}`;
+  return `${url.origin}${page}?token=${token}`;
+}
+
+const isLocal = (url) => ["localhost", "127.0.0.1"].includes(url.hostname);
+
+async function issueLink(env, url, email, purpose) {
+  const hours = LINK_HOURS[purpose];
+  const link = await createLink(env, url, email, purpose);
   const mail = purpose === "signup"
     ? {
         subject: "Create your Crumbwise account",
@@ -342,7 +375,11 @@ async function issueLink(env, url, email, purpose) {
   const text = `${mail.heading}\n\n${mail.paras.join("\n\n")}\n\n${link}\n\nIf you didn't ask for this, you can ignore this email.`;
   const sent = await sendEmail(env, email, mail.subject, text, emailHtml(mail.heading, mail.paras, mail.button, link));
   if (sent) return null;
-  if (testMode(env)) return link; // show the link on screen instead
+  // Test mode without email: a NEW sign-up link may be shown on screen. A
+  // password-reset link never is (except when testing on this computer),
+  // because then anyone who knows an email address could take over that account.
+  if (testMode(env) && (purpose === "signup" || isLocal(url))) return link;
+  if (testMode(env)) return null;
   fail(503, "We couldn't send the email just now. Please try again later or contact us.");
 }
 
@@ -397,8 +434,8 @@ async function signup(request, env) {
   for (let attempt = 0; attempt < 3 && !user; attempt++) {
     try {
       user = await env.DB.prepare(
-        "INSERT INTO users (email, name, password_hash, slug, trial_ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *"
-      ).bind(row.email, name, passwordHash, slugify(bakeryName), now + trialDays(env) * DAY, now).first();
+        "INSERT INTO users (email, name, password_hash, slug, trial_ends_at, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *"
+      ).bind(row.email, name, passwordHash, slugify(bakeryName), now + trialDays(env) * DAY, now, now).first();
     } catch (err) {
       if (!String(err).includes("UNIQUE") || String(err).includes("email")) throw err;
     }
@@ -418,6 +455,8 @@ async function login(request, env) {
   const user = email && await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
   const ok = user && typeof data.password === "string" && await verifyPassword(data.password, user.password_hash);
   if (!ok) fail(401, "That email and password don't match. Please try again.");
+  if (user.suspended_at && user.role !== "admin") fail(403, SUSPENDED_MESSAGE);
+  await env.DB.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").bind(Date.now(), user.id).run();
   const cookie = await startSession(env, user.id);
   return json({ user: publicUser(user, env) }, 200, { "Set-Cookie": cookie });
 }
@@ -443,9 +482,10 @@ async function passwordReset(request, env) {
   checkPassword(data.password);
   const user = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(row.email).first();
   if (!user) fail(400, "There's no account for this email any more.");
+  if (user.suspended_at && user.role !== "admin") fail(403, SUSPENDED_MESSAGE);
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(data.password), user.id),
+    env.DB.prepare("UPDATE users SET password_hash = ?, last_login_at = ? WHERE id = ?").bind(await hashPassword(data.password), now, user.id),
     env.DB.prepare("UPDATE tokens SET used_at = ? WHERE token_hash = ?").bind(now, row.token_hash),
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id), // log out everywhere
   ]);
@@ -477,8 +517,8 @@ async function testPay(request, env) {
   const end = start + 30 * DAY;
   const updated = await env.DB.prepare("UPDATE users SET paid_until = ? WHERE id = ? RETURNING *").bind(end, user.id).first();
   await env.DB.prepare(
-    "INSERT INTO payments (user_id, amount, method, reference, period_start, period_end, created_at) VALUES (?, ?, 'test', ?, ?, ?, ?)"
-  ).bind(user.id, price(env), `TEST-${randomToken(6)}`, start, end, now).run();
+    "INSERT INTO payments (user_id, email, amount, method, reference, period_start, period_end, created_at) VALUES (?, ?, ?, 'test', ?, ?, ?, ?)"
+  ).bind(user.id, user.email, price(env), `TEST-${randomToken(6)}`, start, end, now).run();
   return json({ user: publicUser(updated, env) });
 }
 
@@ -705,3 +745,179 @@ async function publicSubmit(request, env, slug) {
   }, "form", answers);
   return json({ ok: true, thankYou: f.thankYou });
 }
+
+// ------------------------------------------------------------------ admin
+// The admin sees account and subscription details only: never a member's
+// orders, customers, order form answers or settings (other than the bakery name).
+
+const BD_OFFSET = 6 * 60 * 60 * 1000; // Bangladesh is UTC+6
+const PAYMENT_METHODS = { bkash: "bKash", card: "Card", cash: "Cash", other: "Other" };
+
+function monthStartBD(ms = Date.now(), monthsBack = 0) {
+  const d = new Date(ms + BD_OFFSET);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - monthsBack, 1) - BD_OFFSET;
+}
+
+const MEMBER_SQL = `
+  SELECT u.id, u.email, u.name, u.slug, u.role, u.created_at, u.last_login_at, u.trial_ends_at, u.paid_until,
+         u.suspended_at, u.suspend_reason,
+         json_extract(s.data, '$.bakeryName') AS bakery_name,
+         (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.user_id = u.id AND p.method != 'test') AS paid_total,
+         (SELECT COUNT(*) FROM payments p WHERE p.user_id = u.id) AS payment_count
+  FROM users u LEFT JOIN settings s ON s.user_id = u.id
+  WHERE u.role != 'admin'`;
+
+function adminMember(row, env) {
+  const b = billing(row, env);
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    bakeryName: row.bakery_name || "",
+    formLink: `/order/${row.slug}`,
+    createdAt: row.created_at,
+    lastLoginAt: row.last_login_at,
+    trialEndsAt: row.trial_ends_at,
+    paidUntil: row.paid_until,
+    accessUntil: b.accessUntil,
+    status: b.state,
+    suspendedAt: row.suspended_at,
+    suspendReason: row.suspend_reason || "",
+    paidTotal: row.paid_total,
+    paymentCount: row.payment_count,
+  };
+}
+
+const PAYMENT_SQL = `
+  SELECT p.id, p.user_id AS userId, COALESCE(u.email, p.email) AS email, u.name, p.amount, p.method, p.reference,
+         p.note, p.period_start AS periodStart, p.period_end AS periodEnd, p.created_at AS createdAt
+  FROM payments p LEFT JOIN users u ON u.id = p.user_id`;
+
+async function adminOverview(request, env) {
+  await requireAdmin(request, env);
+  const now = Date.now();
+  const thisMonth = monthStartBD(now);
+  const sixMonthsAgo = monthStartBD(now, 5);
+  const { results: members } = await env.DB.prepare(MEMBER_SQL + " ORDER BY u.created_at DESC").all();
+  const list = members.map((r) => adminMember(r, env));
+
+  const counts = { total: list.length, trial: 0, active: 0, due: 0, suspended: 0 };
+  for (const m of list) counts[m.status] = (counts[m.status] || 0) + 1;
+
+  const sums = await env.DB.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN method != 'test' THEN amount END), 0) AS earned,
+      COALESCE(SUM(CASE WHEN method != 'test' AND created_at >= ?1 THEN amount END), 0) AS earnedMonth,
+      COUNT(CASE WHEN method != 'test' THEN 1 END) AS paymentCount,
+      COALESCE(SUM(CASE WHEN method = 'test' THEN amount END), 0) AS testTotal,
+      COUNT(CASE WHEN method = 'test' THEN 1 END) AS testCount
+    FROM payments`).bind(thisMonth).first();
+
+  const monthKey = (ms) => new Date(ms + BD_OFFSET).toISOString().slice(0, 7);
+  const months = [];
+  for (let i = 5; i >= 0; i--) months.push({ month: monthKey(monthStartBD(now, i)), newMembers: 0, earned: 0, test: 0 });
+  const byMonth = Object.fromEntries(months.map((m) => [m.month, m]));
+  for (const m of list) if (m.createdAt >= sixMonthsAgo && byMonth[monthKey(m.createdAt)]) byMonth[monthKey(m.createdAt)].newMembers++;
+  const { results: pays } = await env.DB.prepare("SELECT amount, method, created_at FROM payments WHERE created_at >= ?")
+    .bind(sixMonthsAgo).all();
+  for (const p of pays) {
+    const m = byMonth[monthKey(p.created_at)];
+    if (m) m[p.method === "test" ? "test" : "earned"] += p.amount;
+  }
+
+  const week = now + 7 * DAY;
+  return json({
+    priceBdt: price(env),
+    testMode: testMode(env),
+    counts,
+    newThisMonth: list.filter((m) => m.createdAt >= thisMonth).length,
+    newLast30Days: list.filter((m) => m.createdAt >= now - 30 * DAY).length,
+    earnings: sums,
+    months,
+    recentMembers: list.slice(0, 6),
+    endingSoon: list
+      .filter((m) => (m.status === "trial" || m.status === "active") && m.accessUntil < week)
+      .sort((a, b) => a.accessUntil - b.accessUntil),
+  });
+}
+
+async function adminUsers(request, env) {
+  await requireAdmin(request, env);
+  const { results } = await env.DB.prepare(MEMBER_SQL + " ORDER BY u.created_at DESC LIMIT 5000").all();
+  return json({ members: results.map((r) => adminMember(r, env)) });
+}
+
+async function loadMember(env, id) {
+  const row = await env.DB.prepare(MEMBER_SQL + " AND u.id = ?").bind(id).first();
+  if (!row) fail(404, "That member wasn't found.");
+  return row;
+}
+
+async function adminUser(request, env, id) {
+  await requireAdmin(request, env);
+  const member = adminMember(await loadMember(env, id), env);
+  const { results } = await env.DB.prepare(PAYMENT_SQL + " WHERE p.user_id = ? ORDER BY p.created_at DESC LIMIT 200").bind(id).all();
+  return json({ member, payments: results });
+}
+
+async function adminPayments(request, env) {
+  await requireAdmin(request, env);
+  const { results } = await env.DB.prepare(PAYMENT_SQL + " ORDER BY p.created_at DESC LIMIT 1000").all();
+  return json({ payments: results });
+}
+
+async function memberResponse(env, id) {
+  return json({ member: adminMember(await loadMember(env, id), env) });
+}
+
+const ADMIN_ACTIONS = {
+  // Stop access: blocks log in, logs them out everywhere and closes their order form. Data is kept.
+  async suspend(request, env, id) {
+    await requireAdmin(request, env);
+    const data = await body(request);
+    await loadMember(env, id);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET suspended_at = COALESCE(suspended_at, ?), suspend_reason = ? WHERE id = ? AND role != 'admin'")
+        .bind(Date.now(), str(data.reason, 300) || null, id),
+      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    ]);
+    return memberResponse(env, id);
+  },
+
+  async restore(request, env, id) {
+    await requireAdmin(request, env);
+    await loadMember(env, id);
+    await env.DB.prepare("UPDATE users SET suspended_at = NULL, suspend_reason = NULL WHERE id = ? AND role != 'admin'").bind(id).run();
+    return memberResponse(env, id);
+  },
+
+  // For payments received outside the website (for example bKash Send Money).
+  async payment(request, env, id) {
+    await requireAdmin(request, env);
+    const data = await body(request);
+    const row = await loadMember(env, id);
+    const amount = money(data.amount);
+    if (!amount) fail(400, "Please enter the amount received.");
+    if (!PAYMENT_METHODS[data.method]) fail(400, "Please choose how they paid.");
+    const months = Number(data.months);
+    if (!Number.isInteger(months) || months < 1 || months > 12) fail(400, "Months must be between 1 and 12.");
+    const now = Date.now();
+    const start = Math.max(now, row.trial_ends_at, row.paid_until || 0);
+    const end = start + months * 30 * DAY;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET paid_until = ? WHERE id = ?").bind(end, id),
+      env.DB.prepare(
+        "INSERT INTO payments (user_id, email, amount, method, reference, note, period_start, period_end, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, row.email, amount, data.method, str(data.reference, 80) || null, str(data.note, 300) || null, start, end, now),
+    ]);
+    return memberResponse(env, id);
+  },
+
+  // A one-hour password reset link the admin can send the member (for example on WhatsApp).
+  async "reset-link"(request, env, id, url) {
+    await requireAdmin(request, env);
+    const row = await loadMember(env, id);
+    if (row.suspended_at) fail(400, "Restore this member's access first.");
+    return json({ link: await createLink(env, url, row.email, "reset"), hours: LINK_HOURS.reset });
+  },
+};
