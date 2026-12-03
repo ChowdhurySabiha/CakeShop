@@ -78,8 +78,8 @@ To test emails locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (it's git-
 auto-deploys from `main` with Workers Builds).
 
 1. **Create the database:** Cloudflare dashboard → **Storage & Databases → D1 → Create** →
-   name it `crumbwise-db`. Copy its **Database ID** and paste it into `wrangler.jsonc` in place
-   of `00000000-0000-0000-0000-000000000000`.
+   name it `crumbwise-db`. Its **Database ID** goes in `wrangler.jsonc`
+   (`database_id`). Done: `3d149b38-60dd-476b-bb57-07afef9b1b19`.
 2. **Create the tables automatically on each deploy:** Workers & Pages → `purple-wood-5303` →
    **Settings → Build** → set the **Deploy command** to:
 
@@ -108,7 +108,7 @@ no way to deliver the link.
 
 ## 5. Before taking real payments: checklist
 
-- [ ] D1 database created and its ID in `wrangler.jsonc`.
+- [x] D1 database created and its ID in `wrangler.jsonc`.
 - [ ] Deploy command applies migrations.
 - [ ] Brevo sender confirmed and `BREVO_API_KEY` set.
 - [ ] Real payment gateway connected (bKash / Visa) — not built yet.

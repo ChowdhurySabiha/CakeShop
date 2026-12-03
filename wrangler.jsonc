@@ -17,7 +17,7 @@
       "binding": "DB",
       "database_name": "crumbwise-db",
       // Paste the Database ID from Cloudflare → Storage & databases → D1
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "3d149b38-60dd-476b-bb57-07afef9b1b19",
       "migrations_dir": "migrations"
     }
   ],
