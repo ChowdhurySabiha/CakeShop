@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Start your free month | Crumbwise</title>
+  <meta name="robots" content="index, follow">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@500;600;700&text=%E0%A7%B3&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="subscribe">
+  <main class="auth">
+    <div class="auth__card">
+      <a class="brand auth__brand" href="/" aria-label="Crumbwise home">
+        <img class="brand__mark" src="/assets/favicon.svg" alt="" width="36" height="36">
+        <span class="brand__text"><span class="brand__name">Crumbwise</span><span class="brand__tag">Home Baker Order Kit</span></span>
+      </a>
+      <div class="alert alert--error" role="alert" data-error hidden></div>
+      <section data-step="form">
+        <h1 class="auth__title">Start your free month</h1>
+        <p class="auth__lead">Enter your email and we'll send you a link to create your account. No payment needed to start.</p>
+        <div class="auth__price"><strong>৳0</strong> for the first month, then <strong data-price>৳650</strong>/month. Cancel any time.</div>
+        <form novalidate>
+          <div class="field">
+            <label class="field__label" for="email">Email address</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" required>
+          </div>
+          <label class="check" style="margin-top:16px">
+            <input type="checkbox" name="agree" required>
+            <span>I agree to the <a class="text-link" href="/terms.html" target="_blank">Terms</a> and <a class="text-link" href="/privacy.html" target="_blank">Privacy Policy</a>.</span>
+          </label>
+          <button class="btn btn--primary btn--lg btn--block" type="submit">Send my sign-up link</button>
+        </form>
+        <p class="auth__foot">Already have an account? <a href="/login">Log in</a></p>
+      </section>
+      <section data-step="done" hidden>
+        <h1 class="auth__title">Check your email</h1>
+        <p class="auth__lead">We've sent a link to <strong data-sent-to></strong>. Open it to create your account. It works for 48 hours. Can't see it? Check your spam folder.</p>
+        <div class="alert alert--info" data-dev hidden>Test mode (no email service set up yet): <a href="#" data-dev-link>open your sign-up link</a></div>
+        <p class="auth__foot"><a href="/">Back to the website</a></p>
+      </section>
+    </div>
+  </main>
+  <script src="/assets/auth.js"></script>
+</body>
+</html>
