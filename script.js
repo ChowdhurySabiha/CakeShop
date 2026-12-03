@@ -163,7 +163,7 @@ function applyConfig() {
     name: CONFIG.productName,
     brand: { "@type": "Brand", name: CONFIG.brandName },
     description:
-      "An online order tracker and custom cake order form for home bakers. First month free, then a monthly subscription.",
+      "An online order tracker, cake pricing calculator and custom cake order form for home bakers. First month free, then a monthly subscription.",
     offers: {
       "@type": "Offer",
       price: CONFIG.price.toFixed(2),

@@ -1,6 +1,6 @@
 /* =================================================================
    Crumbwise members' area (single page, hash routes)
-   #dashboard  #orders  #calendar  #form  #settings  #billing
+   #dashboard  #orders  #calendar  #pricing  #ingredients  #form  #settings  #billing
    ================================================================= */
 (function () {
   "use strict";
@@ -100,7 +100,8 @@
   }
 
   // ---------------------------------------------------------------- router
-  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, form: renderFormSettings, settings: renderSettings, billing: renderBilling };
+  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, form: renderFormSettings, settings: renderSettings, billing: renderBilling };
+  const navFor = { ingredients: "pricing" };
 
   async function route() {
     const active = state.user.billing.active;
@@ -113,7 +114,7 @@
     let name = location.hash.slice(1) || "dashboard";
     if (!routes[name]) name = "dashboard";
     document.querySelectorAll("[data-nav] a").forEach((a) => {
-      if (a.getAttribute("href") === "#" + name) a.setAttribute("aria-current", "page");
+      if (a.getAttribute("href") === "#" + (navFor[name] || name)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     routes[name]();
@@ -245,11 +246,11 @@
   }
   dform.total.addEventListener("input", updateAdvanceHint);
 
-  function openOrder(order) {
+  function openOrder(order, prefill) {
     editing = order || null;
     dError.hidden = true;
     dialog.querySelector("#order-dialog-title").textContent = order ? `Order #${order.number}` : "New order";
-    const o = order || { status: 0, advancePaid: 0 };
+    const o = order || { status: 0, advancePaid: 0, ...(prefill || {}) };
     dform.customer.value = o.customer || "";
     dform.phone.value = o.phone || "";
     fillSelect(dform.channel, state.settings.channels, o.channel);
@@ -274,6 +275,7 @@
       det.hidden = false;
     } else det.hidden = true;
     dialog.querySelector("[data-delete]").hidden = !order;
+    dialog.querySelector("[data-price-it]").hidden = !order;
     updateAdvanceHint();
     dialog.showModal();
     document.body.classList.add("dialog-open");
@@ -323,6 +325,13 @@
     } catch (err) { dError.textContent = err.message; dError.hidden = false; }
   });
 
+  dialog.querySelector("[data-price-it]").addEventListener("click", () => {
+    if (!editing) return;
+    const order = editing;
+    dialog.close();
+    startPricingFor(order);
+  });
+
   // ---------------------------------------------------------------- calendar
   function renderCalendar() {
     if (!state.month) state.month = today().slice(0, 7) + "-01";
@@ -359,6 +368,441 @@
       renderCalendar();
     }));
     view.querySelectorAll(".cal__item").forEach((b) => b.addEventListener("click", () => openOrder(state.orders.find((o) => o.id === Number(b.dataset.id)))));
+  }
+
+  // ---------------------------------------------------------------- pricing calculator
+  const UNITS = ["g", "kg", "ml", "l", "pcs"];
+  const num = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? null : Number(v));
+  const money2 = (n) => (n > 0 && n < 10 && n % 1 ? `৳${n.toFixed(2)}` : money(Math.round(n)));
+
+  function blankCake() {
+    return { ingredients: [{ name: "", amount: null }], ingredientsTotal: null, decorations: [{ name: "", cost: null }], hours: null, overhead: null, markupPercent: null, delivery: "" };
+  }
+  function exampleCake() {
+    return {
+      ingredients: [["Flour", 250], ["Sugar", 250], ["Butter", 100], ["Eggs", 4], ["Milk", 250], ["Oil", 100], ["Cocoa powder", 60],
+        ["Baking powder", 10], ["Vanilla essence", 10], ["Whipping cream", 500], ["Dark chocolate", 150]].map(([name, amount]) => ({ name, amount })),
+      ingredientsTotal: null,
+      decorations: [{ name: "Printed topper", cost: 100 }, { name: "Sprinkles and pearls", cost: 50 }],
+      hours: 4, overhead: null, markupPercent: null, delivery: "Inside my area",
+    };
+  }
+  const newCalc = (data = blankCake(), name = "", id = null) => ({ id, name, data: JSON.parse(JSON.stringify(data)), dirty: false });
+
+  function compute(d) {
+    const p = state.settings.pricing;
+    const byName = new Map(state.settings.ingredients.map((i) => [i.name.toLowerCase(), i]));
+    const rows = d.ingredients.map((r) => {
+      const ing = r.name ? byName.get(r.name.toLowerCase()) : null;
+      return { ing, missing: Boolean(r.name && !ing), cost: ing && r.amount ? (r.amount * ing.packPrice) / ing.packSize : 0 };
+    });
+    const ingSubtotal = rows.reduce((s, r) => s + r.cost, 0);
+    const ingredients = d.ingredientsTotal ?? ingSubtotal;
+    const decorations = d.decorations.reduce((s, r) => s + (r.cost || 0), 0);
+    const hours = d.hours || 0;
+    const time = hours * p.hourlyRate;
+    const overhead = d.overhead ?? p.overhead;
+    const markupPercent = d.markupPercent ?? p.markupPercent;
+    const totalCost = ingredients + decorations + time + overhead;
+    const markup = (totalCost * markupPercent) / 100;
+    const suggested = totalCost + markup;
+    const rounded = suggested > 0 ? Math.ceil(suggested / p.roundTo - 1e-9) * p.roundTo : 0;
+    const area = p.delivery.find((a) => a.name === d.delivery);
+    const delivery = area ? area.charge : 0;
+    const quote = rounded + delivery;
+    const advance = Math.ceil((quote * state.settings.advancePercent) / 100);
+    const earn = time + markup + (rounded - suggested);
+    return { rows, ingSubtotal, ingredients, decorations, hours, time, overhead, markupPercent, totalCost, markup, suggested, rounded, delivery, quote, advance, balance: quote - advance, earn, perHour: hours > 0 ? earn / hours : null };
+  }
+
+  function startPricingFor(order) {
+    state.pricingFor = order;
+    if (!state.calc || !state.calc.dirty) state.calc = newCalc(blankCake(), order.cake || `Order #${order.number}`);
+    if (location.hash === "#pricing") route(); else location.hash = "#pricing";
+  }
+
+  async function loadRecipes() {
+    if (!state.recipes) state.recipes = (await api("/api/recipes")).recipes;
+    return state.recipes;
+  }
+
+  function renderPricing() {
+    if (!state.calc) state.calc = newCalc();
+    const c = state.calc;
+    const s = state.settings;
+    const p = s.pricing;
+    const pf = state.pricingFor;
+    view.innerHTML = `
+      <div class="page-head">
+        <div><h1>Pricing calculator</h1><p>Work out a fair price from your real costs, your time and your profit.</p></div>
+        <a class="btn btn--ghost" href="#ingredients">Ingredients &amp; rates</a>
+      </div>
+      ${pf ? `<div class="alert alert--info"><span>Pricing <strong>order #${pf.number}</strong> for ${esc(pf.customer)}${pf.cake ? `: ${esc(pf.cake)}` : ""}.</span><button class="btn btn--ghost btn--sm" type="button" data-cancel-for>Stop</button></div>` : ""}
+      ${s.ingredients.length ? "" : `<div class="alert alert--error">Your ingredient list is empty. <a href="#ingredients">Add your ingredients and prices</a> first.</div>`}
+      <section class="card saved-bar">
+        <div class="field"><label class="field__label" for="c-saved">Saved cakes</label>
+          <select class="select" id="c-saved" data-saved><option value="">Loading…</option></select></div>
+        <div class="saved-bar__btns">
+          <button class="btn btn--ghost btn--sm" type="button" data-blank>New cake</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-example>Try an example</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-del-recipe ${c.id ? "" : "hidden"}>Delete saved cake</button>
+        </div>
+      </section>
+      <div class="calc">
+        <form class="calc__main" data-calc novalidate>
+          <section class="card">
+            <div class="field"><label class="field__label" for="c-name">Cake name</label>
+              <input class="input" id="c-name" name="name" maxlength="100" placeholder="e.g. 2 lb chocolate birthday cake, pink drip" value="${esc(c.name)}"></div>
+          </section>
+          <section class="card">
+            <h2>1. Ingredients</h2>
+            <p class="card__sub">Pick each ingredient and how much this cake uses, in the same unit as your ingredient list.</p>
+            <div data-ing-rows></div>
+            <button class="btn btn--ghost btn--sm" type="button" data-add-ing>+ Add ingredient</button>
+            <div class="calc-line"><span>Ingredients subtotal</span><strong data-out="ingSubtotal"></strong></div>
+            <div class="field calc-override"><label class="field__label" for="c-ingtotal">Or type the ingredients total instead (optional)</label>
+              <input class="input" id="c-ingtotal" name="ingredientsTotal" type="number" min="0" step="1" inputmode="decimal" value="${esc(c.data.ingredientsTotal ?? "")}"></div>
+          </section>
+          <section class="card">
+            <h2>2. Decorations and extras</h2>
+            <p class="card__sub">Toppers, flowers, cake board, special box: anything just for this cake.</p>
+            <div data-dec-rows></div>
+            <button class="btn btn--ghost btn--sm" type="button" data-add-dec>+ Add item</button>
+          </section>
+          <section class="card">
+            <h2>3. Time, overhead and profit</h2>
+            <div class="form-row">
+              <div class="field"><label class="field__label" for="c-hours">Hours for this cake</label>
+                <input class="input" id="c-hours" name="hours" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(c.data.hours ?? "")}">
+                <span class="field__hint">Baking, cooling, decorating and clean-up, at ${esc(money(p.hourlyRate))}/hour.</span></div>
+              <div class="field"><label class="field__label" for="c-overhead">Overhead (৳)</label>
+                <input class="input" id="c-overhead" name="overhead" type="number" min="0" step="1" inputmode="numeric" placeholder="${esc(p.overhead)}" value="${esc(c.data.overhead ?? "")}">
+                <span class="field__hint">Gas, electricity, foil, box. Leave empty to use ${esc(money(p.overhead))}.</span></div>
+              <div class="field"><label class="field__label" for="c-markup">Markup (%)</label>
+                <input class="input" id="c-markup" name="markupPercent" type="number" min="0" max="500" step="1" inputmode="numeric" placeholder="${esc(p.markupPercent)}" value="${esc(c.data.markupPercent ?? "")}">
+                <span class="field__hint">Profit on top of costs. Leave empty to use ${esc(p.markupPercent)}%.</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <h2>4. Delivery</h2>
+            <div class="field" style="max-width:360px"><label class="field__label" for="c-delivery">Pickup or delivery</label>
+              <select class="select" id="c-delivery" name="delivery">
+                <option value="">No delivery charge</option>
+                ${p.delivery.map((a) => `<option value="${esc(a.name)}">${esc(a.name)} (${esc(money(a.charge))})</option>`).join("")}
+                ${c.data.delivery && !p.delivery.some((a) => a.name === c.data.delivery) ? `<option value="${esc(c.data.delivery)}">${esc(c.data.delivery)} (not in your list)</option>` : ""}
+              </select></div>
+          </section>
+        </form>
+        <aside class="calc__side">
+          <section class="card summary">
+            <h2>Price summary</h2>
+            <dl class="sum">
+              <div><dt>Ingredients</dt><dd data-out="ingredients"></dd></div>
+              <div><dt>Decorations and extras</dt><dd data-out="decorations"></dd></div>
+              <div><dt>Your time</dt><dd data-out="time"></dd></div>
+              <div><dt>Overhead</dt><dd data-out="overhead"></dd></div>
+              <div class="sum__total"><dt>Total cost</dt><dd data-out="totalCost"></dd></div>
+              <div><dt data-out-label="markup">Markup</dt><dd data-out="markup"></dd></div>
+              <div><dt>Suggested price</dt><dd data-out="suggested"></dd></div>
+              <div><dt>Rounded up to the nearest ${esc(money(p.roundTo))}</dt><dd data-out="rounded"></dd></div>
+              <div><dt>Delivery</dt><dd data-out="delivery"></dd></div>
+              <div class="sum__quote"><dt>Price to quote</dt><dd data-out="quote"></dd></div>
+              <div><dt>Advance to ask for (${esc(s.advancePercent)}%)</dt><dd data-out="advance"></dd></div>
+              <div><dt>Balance on delivery</dt><dd data-out="balance"></dd></div>
+              <div class="sum__earn"><dt>You earn from this cake</dt><dd data-out="earn"></dd></div>
+              <div><dt>That's per hour</dt><dd data-out="perHour"></dd></div>
+            </dl>
+            <p class="field__hint">“You earn” is your time plus your profit: what's left after ingredients, decorations and overhead.</p>
+            <div class="summary__btns">
+              <button class="btn btn--primary btn--sm" type="button" data-save>Save cake</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-save-new ${c.id ? "" : "hidden"}>Save as a new cake</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-copy-msg>Copy price message</button>
+              ${pf ? `<button class="btn btn--primary btn--sm" type="button" data-use-for>Use this price for order #${pf.number}</button>`
+                   : `<button class="btn btn--ghost btn--sm" type="button" data-new-order>New order with this price</button>`}
+            </div>
+          </section>
+        </aside>
+      </div>
+      <button class="calc-peek" type="button" data-peek><span>Price to quote</span><strong data-out-peek></strong><span class="calc-peek__more">See summary ↓</span></button>`;
+
+    const form = view.querySelector("[data-calc]");
+    view.querySelector("[data-peek]").addEventListener("click", () => view.querySelector(".summary").scrollIntoView({ behavior: "smooth", block: "start" }));
+    form.delivery.value = c.data.delivery || "";
+    drawCalcRows();
+    updateCalc();
+
+    form.addEventListener("input", () => { readCalc(); c.dirty = true; updateCalc(); });
+    form.addEventListener("change", () => { readCalc(); updateCalc(); });
+    form.addEventListener("submit", (e) => e.preventDefault());
+    view.querySelector("[data-add-ing]").addEventListener("click", () => { readCalc(); c.data.ingredients.push({ name: "", amount: null }); drawCalcRows(); updateCalc(); });
+    view.querySelector("[data-add-dec]").addEventListener("click", () => { readCalc(); c.data.decorations.push({ name: "", cost: null }); drawCalcRows(); updateCalc(); });
+    form.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove]");
+      if (!btn) return;
+      readCalc();
+      const [kind, i] = btn.dataset.remove.split(":");
+      c.data[kind].splice(Number(i), 1);
+      c.dirty = true;
+      drawCalcRows();
+      updateCalc();
+    });
+
+    const leave = () => !c.dirty || confirm("You have changes that aren't saved. Continue without saving them?");
+    view.querySelector("[data-blank]").addEventListener("click", () => { if (leave()) { state.calc = newCalc(blankCake(), pf ? c.name : ""); renderPricing(); } });
+    view.querySelector("[data-example]").addEventListener("click", () => {
+      if (leave()) { state.calc = newCalc(exampleCake(), "Example: 2 lb chocolate cake"); state.calc.dirty = true; renderPricing(); }
+    });
+    const cf = view.querySelector("[data-cancel-for]");
+    if (cf) cf.addEventListener("click", () => { state.pricingFor = null; renderPricing(); });
+
+    const saved = view.querySelector("[data-saved]");
+    loadRecipes().then((list) => {
+      saved.innerHTML = `<option value="">${list.length ? `Choose a saved cake (${list.length})` : "No saved cakes yet"}</option>` +
+        list.map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join("");
+      saved.value = c.id ? String(c.id) : "";
+    }).catch((err) => { saved.innerHTML = `<option value="">${esc(err.message)}</option>`; });
+    saved.addEventListener("change", () => {
+      const r = state.recipes.find((x) => x.id === Number(saved.value));
+      if (!r) return;
+      if (!leave()) { saved.value = c.id ? String(c.id) : ""; return; }
+      state.calc = newCalc({ ...blankCake(), ...r.data }, r.name, r.id);
+      renderPricing();
+    });
+
+    const doSave = async (asNew) => {
+      readCalc();
+      if (!c.name.trim()) { toast("Please give this cake a name first"); form.name.focus(); return; }
+      const payload = { name: c.name, data: c.data };
+      try {
+        if (c.id && !asNew) {
+          const { recipe } = await api(`/api/recipes/${c.id}`, "PUT", payload);
+          state.recipes = state.recipes.map((r) => (r.id === recipe.id ? recipe : r));
+        } else {
+          await loadRecipes();
+          const { recipe } = await api("/api/recipes", "POST", payload);
+          state.recipes.push(recipe);
+          state.recipes.sort((a, b) => a.name.localeCompare(b.name));
+          c.id = recipe.id;
+        }
+        c.dirty = false;
+        toast("Cake saved");
+        renderPricing();
+      } catch (err) { toast(err.message); }
+    };
+    view.querySelector("[data-save]").addEventListener("click", () => doSave(false));
+    view.querySelector("[data-save-new]").addEventListener("click", () => doSave(true));
+    view.querySelector("[data-del-recipe]").addEventListener("click", async () => {
+      if (!c.id || !confirm(`Delete the saved cake “${c.name}”? This can't be undone.`)) return;
+      try {
+        await api(`/api/recipes/${c.id}`, "DELETE");
+        state.recipes = state.recipes.filter((r) => r.id !== c.id);
+        state.calc = newCalc();
+        toast("Saved cake deleted");
+        renderPricing();
+      } catch (err) { toast(err.message); }
+    });
+
+    view.querySelector("[data-copy-msg]").addEventListener("click", () => {
+      readCalc();
+      const r = compute(c.data);
+      if (!r.quote) { toast("Add some costs first"); return; }
+      const name = c.name.trim() || "Your cake";
+      const msg = `${name}: ${money(r.quote)}${r.delivery ? ` including delivery (${money(r.delivery)})` : ""}.\n` +
+        (r.advance ? `To confirm your order, please send an advance of ${money(r.advance)}. The balance of ${money(r.balance)} is due on ${r.delivery ? "delivery" : "pickup"}.` : "");
+      copy(msg.trim());
+    });
+    const no = view.querySelector("[data-new-order]");
+    if (no) no.addEventListener("click", () => {
+      readCalc();
+      const r = compute(c.data);
+      openOrder(null, { cake: c.name.trim(), total: r.quote || null });
+    });
+    const uf = view.querySelector("[data-use-for]");
+    if (uf) uf.addEventListener("click", async () => {
+      readCalc();
+      const r = compute(c.data);
+      if (!r.quote) { toast("Add some costs first"); return; }
+      const order = state.orders.find((o) => o.id === pf.id) || pf;
+      if (!confirm(`Set the total of order #${order.number} (${order.customer}) to ${money(r.quote)}?`)) return;
+      uf.disabled = true;
+      try {
+        const { order: updated } = await api(`/api/orders/${order.id}`, "PUT", { ...order, total: r.quote });
+        state.orders = state.orders.map((o) => (o.id === updated.id ? updated : o));
+        state.pricingFor = null;
+        toast(`Order #${updated.number}: total set to ${money(r.quote)}`);
+        openOrder(updated);
+        renderPricing();
+      } catch (err) { toast(err.message); uf.disabled = false; }
+    });
+  }
+
+  function drawCalcRows() {
+    const c = state.calc;
+    const ings = state.settings.ingredients;
+    view.querySelector("[data-ing-rows]").innerHTML = `
+      <div class="calc-rows">
+        <div class="calc-row calc-row--head" aria-hidden="true"><span>Ingredient</span><span>Amount used</span><span class="num">Cost</span><span></span></div>
+        ${c.data.ingredients.map((r, i) => {
+          const known = ings.some((x) => x.name.toLowerCase() === (r.name || "").toLowerCase());
+          return `<div class="calc-row" data-ing-row>
+            <select class="select" aria-label="Ingredient ${i + 1}" data-f="name">
+              <option value="">Choose…</option>
+              ${ings.map((x) => `<option ${x.name.toLowerCase() === (r.name || "").toLowerCase() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+              ${r.name && !known ? `<option selected value="${esc(r.name)}">${esc(r.name)} (not in your list)</option>` : ""}
+            </select>
+            <span class="calc-amount"><input class="input" type="number" min="0" step="any" inputmode="decimal" aria-label="Amount of ingredient ${i + 1}" placeholder="Amount" data-f="amount" value="${esc(r.amount ?? "")}"><span class="unit" data-unit></span></span>
+            <span class="num calc-cost" data-cost></span>
+            <button class="icon-btn" type="button" data-remove="ingredients:${i}" aria-label="Remove ingredient ${i + 1}">&times;</button>
+          </div>`;
+        }).join("")}
+      </div>`;
+    view.querySelector("[data-dec-rows]").innerHTML = `
+      <div class="calc-rows">
+        ${c.data.decorations.map((r, i) => `<div class="calc-row calc-row--dec" data-dec-row>
+            <input class="input" maxlength="80" placeholder="e.g. Printed topper" aria-label="Item ${i + 1}" data-f="name" value="${esc(r.name)}">
+            <input class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="৳" aria-label="Cost of item ${i + 1}" data-f="cost" value="${esc(r.cost ?? "")}">
+            <button class="icon-btn" type="button" data-remove="decorations:${i}" aria-label="Remove item ${i + 1}">&times;</button>
+          </div>`).join("")}
+      </div>`;
+  }
+
+  function readCalc() {
+    const form = view.querySelector("[data-calc]");
+    if (!form) return;
+    const d = state.calc.data;
+    state.calc.name = form.name.value;
+    d.ingredients = [...form.querySelectorAll("[data-ing-row]")].map((row) => ({
+      name: row.querySelector('[data-f="name"]').value, amount: num(row.querySelector('[data-f="amount"]').value),
+    }));
+    d.decorations = [...form.querySelectorAll("[data-dec-row]")].map((row) => ({
+      name: row.querySelector('[data-f="name"]').value, cost: num(row.querySelector('[data-f="cost"]').value),
+    }));
+    d.ingredientsTotal = num(form.ingredientsTotal.value);
+    d.hours = num(form.hours.value);
+    d.overhead = num(form.overhead.value);
+    d.markupPercent = num(form.markupPercent.value);
+    d.delivery = form.delivery.value;
+  }
+
+  function updateCalc() {
+    const r = compute(state.calc.data);
+    view.querySelectorAll("[data-ing-row]").forEach((row, i) => {
+      const x = r.rows[i];
+      row.querySelector("[data-unit]").textContent = x && x.ing ? x.ing.unit : "";
+      row.querySelector("[data-cost]").textContent = x && x.cost ? money2(x.cost) : x && x.missing ? "Not in list" : "–";
+      row.classList.toggle("is-missing", Boolean(x && x.missing));
+    });
+    const set = (k, v) => { const el = view.querySelector(`[data-out="${k}"]`); if (el) el.textContent = v; };
+    for (const k of ["ingSubtotal", "ingredients", "decorations", "time", "overhead", "totalCost", "markup", "suggested", "rounded", "delivery", "quote", "advance", "balance", "earn"]) {
+      set(k, money(Math.round(r[k])));
+    }
+    set("perHour", r.perHour === null ? "Add your hours" : money(Math.round(r.perHour)));
+    const peek = view.querySelector("[data-out-peek]");
+    if (peek) peek.textContent = money(Math.round(r.quote));
+    const ml = view.querySelector('[data-out-label="markup"]');
+    if (ml) ml.textContent = `Markup (${r.markupPercent}%)`;
+    const ingOverride = state.calc.data.ingredientsTotal != null;
+    view.querySelector('[data-out="ingSubtotal"]').closest(".calc-line").classList.toggle("is-replaced", ingOverride);
+  }
+
+  // ---------------------------------------------------------------- ingredients & rates
+  function renderIngredients() {
+    const s = state.settings;
+    const p = s.pricing;
+    view.innerHTML = `
+      <a class="text-link back-link" href="#pricing">← Pricing calculator</a>
+      <div class="page-head"><div><h1>Ingredients &amp; rates</h1><p>Set these once. The calculator uses them for every cake.</p></div></div>
+      <form data-form novalidate>
+        <div class="alert alert--error" role="alert" data-err hidden></div>
+        <section class="card">
+          <h2>Your rates</h2>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="r-rate">Your hourly rate (৳)</label><input class="input" id="r-rate" name="hourlyRate" type="number" min="0" step="1" value="${esc(p.hourlyRate)}"><span class="field__hint">What you pay yourself per hour of work.</span></div>
+            <div class="field"><label class="field__label" for="r-over">Overhead per cake (৳)</label><input class="input" id="r-over" name="overhead" type="number" min="0" step="1" value="${esc(p.overhead)}"><span class="field__hint">Gas, electricity, foil, cake board, box.</span></div>
+            <div class="field"><label class="field__label" for="r-markup">Markup (%)</label><input class="input" id="r-markup" name="markupPercent" type="number" min="0" max="500" step="1" value="${esc(p.markupPercent)}"><span class="field__hint">Profit added on top of all your costs.</span></div>
+            <div class="field"><label class="field__label" for="r-round">Round prices up to the nearest (৳)</label><input class="input" id="r-round" name="roundTo" type="number" min="1" max="1000" step="1" value="${esc(p.roundTo)}"><span class="field__hint">So quotes come out as tidy numbers.</span></div>
+          </div>
+          <p class="field__hint" style="margin-top:10px">The advance (${esc(s.advancePercent)}%) comes from <a class="text-link" href="#settings">Settings</a>.</p>
+          <h2 style="margin-top:24px">Delivery charges</h2>
+          <div data-del-rows class="calc-rows"></div>
+          <button class="btn btn--ghost btn--sm" type="button" data-add-del>+ Add delivery option</button>
+        </section>
+        <section class="card">
+          <h2>Ingredients</h2>
+          <p class="card__sub">Enter each ingredient at the pack size and price you actually pay. The cost per unit works itself out. Renaming one removes it from saved cakes that use the old name.</p>
+          <div data-ing-list></div>
+          <button class="btn btn--ghost btn--sm" type="button" data-add-ingredient>+ Add ingredient</button>
+        </section>
+        <div class="sticky-save"><button class="btn btn--primary" type="submit">Save ingredients &amp; rates</button></div>
+      </form>`;
+
+    const form = view.querySelector("[data-form]");
+    let deliveries = p.delivery.map((d) => ({ ...d }));
+    let ingredients = s.ingredients.map((i) => ({ ...i }));
+
+    const readLists = () => {
+      deliveries = [...form.querySelectorAll("[data-del-row]")].map((row) => ({
+        name: row.querySelector('[data-f="name"]').value.trim(), charge: num(row.querySelector('[data-f="charge"]').value),
+      }));
+      ingredients = [...form.querySelectorAll("[data-ingredient-row]")].map((row) => ({
+        name: row.querySelector('[data-f="name"]').value.trim(), packSize: num(row.querySelector('[data-f="packSize"]').value),
+        unit: row.querySelector('[data-f="unit"]').value, packPrice: num(row.querySelector('[data-f="packPrice"]').value),
+      }));
+    };
+    const perUnit = (i) => (i.packSize && i.packPrice != null ? `${money2(i.packPrice / i.packSize)} per ${i.unit}` : "–");
+    const draw = () => {
+      form.querySelector("[data-del-rows]").innerHTML = deliveries.map((d, i) => `<div class="calc-row calc-row--dec" data-del-row>
+          <input class="input" maxlength="60" placeholder="e.g. Inside Dhanmondi" aria-label="Delivery option ${i + 1}" data-f="name" value="${esc(d.name)}">
+          <input class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="৳" aria-label="Charge for delivery option ${i + 1}" data-f="charge" value="${esc(d.charge ?? "")}">
+          <button class="icon-btn" type="button" data-rm="del:${i}" aria-label="Remove delivery option ${i + 1}">&times;</button>
+        </div>`).join("");
+      form.querySelector("[data-ing-list]").innerHTML = `<div class="calc-rows">
+        <div class="ing-row ing-row--head" aria-hidden="true"><span>Ingredient</span><span>Pack size</span><span>Unit</span><span>Pack price (৳)</span><span class="num">Cost per unit</span><span></span></div>
+        ${ingredients.map((x, i) => `<div class="ing-row" data-ingredient-row>
+          <input class="input" maxlength="60" aria-label="Ingredient ${i + 1} name" placeholder="Ingredient" data-f="name" value="${esc(x.name)}">
+          <input class="input" type="number" min="0" step="any" inputmode="decimal" aria-label="${esc(x.name || "Ingredient " + (i + 1))} pack size" placeholder="Pack size" data-f="packSize" value="${esc(x.packSize ?? "")}">
+          <select class="select" aria-label="${esc(x.name || "Ingredient " + (i + 1))} unit" data-f="unit">${UNITS.concat(UNITS.includes(x.unit) ? [] : [x.unit]).map((u) => `<option ${u === x.unit ? "selected" : ""}>${esc(u)}</option>`).join("")}</select>
+          <input class="input" type="number" min="0" step="1" inputmode="numeric" aria-label="${esc(x.name || "Ingredient " + (i + 1))} pack price" placeholder="Pack price ৳" data-f="packPrice" value="${esc(x.packPrice ?? "")}">
+          <span class="num muted" data-per-unit>${esc(perUnit(x))}</span>
+          <button class="icon-btn" type="button" data-rm="ing:${i}" aria-label="Remove ${esc(x.name || "ingredient " + (i + 1))}">&times;</button>
+        </div>`).join("")}</div>`;
+    };
+    draw();
+    form.addEventListener("input", (e) => {
+      const row = e.target.closest("[data-ingredient-row]");
+      if (!row) return;
+      readLists();
+      const i = [...form.querySelectorAll("[data-ingredient-row]")].indexOf(row);
+      row.querySelector("[data-per-unit]").textContent = perUnit(ingredients[i]);
+    });
+    form.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-rm]");
+      if (!b) return;
+      readLists();
+      const [kind, i] = b.dataset.rm.split(":");
+      (kind === "del" ? deliveries : ingredients).splice(Number(i), 1);
+      draw();
+    });
+    form.querySelector("[data-add-del]").addEventListener("click", () => { readLists(); deliveries.push({ name: "", charge: null }); draw(); });
+    form.querySelector("[data-add-ingredient]").addEventListener("click", () => {
+      readLists();
+      ingredients.push({ name: "", packSize: null, unit: "g", packPrice: null });
+      draw();
+      const rows = form.querySelectorAll("[data-ingredient-row]");
+      rows[rows.length - 1].querySelector("input").focus();
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      readLists();
+      saveSettings(form, {
+        pricing: {
+          hourlyRate: num(form.hourlyRate.value) ?? 0, overhead: num(form.overhead.value) ?? 0,
+          markupPercent: num(form.markupPercent.value) ?? 0, roundTo: num(form.roundTo.value) || 1,
+          delivery: deliveries.filter((d) => d.name),
+        },
+        ingredients: ingredients.filter((i) => i.name || i.packSize || i.packPrice),
+      });
+    });
   }
 
   // ---------------------------------------------------------------- order form settings
