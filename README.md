@@ -10,6 +10,10 @@ their account, and then use the tools online:
   and turn a price into an order (or set an existing order's total).
 - **Order Form**: each baker gets a public link (`/order/<their-bakery>`) that customers fill
   in. Requests land in the baker's orders as "Enquiry".
+- **Message Templates**: replies for each step of an order and for trickier moments, in English
+  and Bangla (`assets/message-templates.js`). From an order, "Message customer" fills in the
+  customer's name, cake, date, price, advance, balance and the baker's bKash details, then copies
+  it or opens WhatsApp. Bakers can edit the built-in templates (and reset them) or write their own.
 
 First month free (no payment details needed), then ৳650/month. When a payment is due, the
 account pauses: the member can log in but only sees the Subscription page, their order form
