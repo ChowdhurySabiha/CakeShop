@@ -1,133 +1,121 @@
 # Crumbwise — Home Baker Order Kit
 
-Storefront website for **Home Baker Order Kit**, a digital toolkit for home bakers
-(order tracker, cake pricing calculator, custom cake order form, customer message
-templates and a beginner setup guide).
+Website and members' area for the **Home Baker Order Kit**, a monthly subscription for home
+bakers. The landing page is public. Members subscribe with their email, get a link to create
+their account, and then use the tools online:
 
-It is a plain static site: **HTML + CSS + vanilla JavaScript**. There is no build step,
-no framework, no backend and no database, and it collects no customer data.
+- **Order Tracker**: orders, dashboard, calendar (busy days), statuses you can rename.
+- **Order Form**: each baker gets a public link (`/order/<their-bakery>`) that customers fill
+  in. Requests land in the baker's orders as "Enquiry".
+
+First month free (no payment details needed), then ৳650/month. When a payment is due, the
+account pauses: the member can log in but only sees the Subscription page, their order form
+stops accepting requests, and their data is kept.
+
+Built with **plain HTML/CSS/JS** plus one **Cloudflare Worker** (`src/worker.js`) and a
+**Cloudflare D1** database. No framework, no build step. Everything fits in Cloudflare's free plan.
 
 ```
 /
-├── index.html      # The whole landing page (all sections)
-├── styles.css      # Design tokens at the top, then components and sections
-├── script.js       # CONFIG (price, links, email) + all interactions
-├── privacy.html    # Placeholder: replace with your real policy
-├── terms.html      # Placeholder: replace with your real terms
-├── 404.html        # Shown by Cloudflare for unknown URLs
-├── _headers        # Security and caching headers (applied by Cloudflare)
-├── wrangler.jsonc  # Cloudflare Workers config: serve this folder as a static site
-├── .assetsignore   # Files Cloudflare should not publish
-└── assets/
-    ├── favicon.svg
-    └── og-image.png   # 1200×630 image used when the link is shared
+├── index.html, styles.css, script.js   # Public landing page
+├── terms.html, privacy.html, 404.html
+├── subscribe.html            # Step 1: email → sign-up link
+├── create-account.html       # Step 2: name, bakery, password (from the emailed link)
+├── login.html, forgot-password.html, reset-password.html
+├── app/index.html            # Members' area (dashboard, orders, calendar, form, settings, subscription)
+├── order.html                # Public order form, served at /order/<slug>
+├── assets/
+│   ├── auth.js               # Logic for the account pages
+│   ├── app.js, app.css       # Members' area
+│   └── order-form.js         # Public order form
+├── src/worker.js             # API: accounts, sessions, billing, orders, settings, public form
+├── migrations/0001_init.sql  # Database tables
+├── wrangler.jsonc            # Worker + D1 + settings (price, trial length, test mode)
+├── _headers                  # Security and caching headers
+└── .assetsignore             # Files that must not be published (src, migrations, README…)
 ```
 
 ---
 
-## 1. Change the price, links and email (one place)
+## 1. Settings (`wrangler.jsonc` → `vars`)
 
-Open `script.js`. The `CONFIG` object at the top controls everything:
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `PRICE_BDT` | `"650"` | Monthly price in taka |
+| `TRIAL_DAYS` | `"30"` | Length of the free first month |
+| `TEST_MODE` | `"true"` | Shows a **"Pay ৳650 (test)"** button that extends access 30 days **without real money**, and shows sign-up links on screen when no email key is set |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | `crumbwise.business@gmail.com`, `Crumbwise` | Sender of account emails |
 
-```js
-const CONFIG = {
-  productName: "Home Baker Order Kit",
-  brandName: "Crumbwise",
-  price: 650,
-  currency: "BDT",          // ISO code: BDT, USD, GBP, EUR…
-  locale: "en-BD",          // number formatting ("en-US" for dollars)
-  decimals: 0,              // 0 for taka (৳650), 2 for dollars ($5.99)
-  checkoutMode: "manual-bkash", // or "link" once you have a payment gateway
-  bkashNumber: "01XXXXXXXXX",   // your bKash number
-  bkashMethod: "Send Money",    // "Make Payment" for a merchant account
-  deliveryTime: "24 hours",
-  checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
-  sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
-  contactEmail: "crumbwise.business@gmail.com",
-  openLinksInNewTab: false,
-};
-```
+> **Warning:** while `TEST_MODE` is `"true"` on the live site, anyone can "pay" for free.
+> That's fine while you're testing. Turn it off (`"false"`) once a real payment gateway
+> (bKash / Visa) is connected.
 
-- **Price** updates the hero, pricing card, FAQ and final CTA automatically.
-  It also sets the currency used in the cost-calculator demo. To sell in dollars instead, use
-  `price: 5.99, currency: "USD", locale: "en-US", decimals: 2`.
-- The amounts inside the product previews (sample orders) are written in taka directly in
-  `index.html`. Change them there if you switch currency.
-- **Ordering (manual bKash, current setup):** with `checkoutMode: "manual-bkash"`, every
-  "Get the Kit" button opens an order window: send the price to `bkashNumber` by bKash, then tap
-  "Email your TrxID", which opens a pre-filled email to `contactEmail`. You check the payment
-  and email the kit. The site itself collects nothing. A yellow note appears in the window
-  while `bkashNumber` is still the placeholder.
-- **checkoutUrl** (used when `checkoutMode` is `"link"`): paste your product link from a digital-product platform
-  (for example Gumroad, Lemon Squeezy or Payhip; pick one that supports your country
-  and payout method). Every "Get the Kit" button uses it.
-- **sampleDownloadUrl**: paste a link to your free sample (for example a Google Sheets
-  "make a copy" link, `https://docs.google.com/spreadsheets/d/FILE_ID/copy`).
-- While a link still contains `YOUR-` or `example.com`, clicking the button shows a small
-  notice instead of going anywhere, so you can't accidentally publish a broken link.
+Secret (set in the dashboard, never in the repo): `BREVO_API_KEY`. See section 4.
 
-> The page also contains `৳650` written in the HTML as a no-JavaScript fallback. JavaScript
-> overwrites it with your CONFIG value, so you don't need to edit it.
+The landing page price text is still set in `script.js` (`CONFIG.price`). Keep it the same as
+`PRICE_BDT`.
 
-## 2. Before you publish: checklist
+## 2. Run it locally
 
-- [x] `contactEmail` set in `script.js`.
-- [x] `bkashNumber` set in `script.js` (personal account, Send Money).
-- [ ] Set `sampleDownloadUrl` in `script.js`.
-- [x] Live at https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev/ (set in the `<head>` of `index.html`: canonical, `og:url`,
-      `og:image`, `twitter:image`). Update all four if you move to a custom domain.
-- [ ] Replace the placeholder text in `privacy.html` and `terms.html`.
-- [ ] Update the product previews once the real templates are final (they're HTML/CSS
-      mockups in `index.html` inside the `#preview` section).
-
-## 3. Run it locally
-
-You only need a browser. Either double-click `index.html`, or (better, so links
-behave like a real server) run a tiny local server from the project folder:
+You need Node.js.
 
 ```bash
-python3 -m http.server 8080
+npx wrangler d1 migrations apply crumbwise-db --local
 ```
-
-Then open http://localhost:8080. If you have Node.js instead of Python:
 
 ```bash
-npx serve .
+npx wrangler dev
 ```
 
-## 4. Deploy for free on Cloudflare
+Open http://localhost:8787. With no `BREVO_API_KEY` and `TEST_MODE` on, the subscribe page
+shows the sign-up link on screen instead of emailing it.
 
-Cloudflare's dashboard now creates a **Worker** for Git-connected sites. `wrangler.jsonc`
-tells it to serve this folder as a static website (with `404.html` for unknown pages), and
-`.assetsignore` keeps `README.md`, config and git files from being published.
+To test emails locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (it's git-ignored).
 
-**Live site:** https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev (Worker `purple-wood-5303`).
+## 3. Deploy on Cloudflare (one-time setup)
 
-**Auto-deploy from GitHub (every merge to `main` goes live)**
+**Live site:** https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev (Worker `purple-wood-5303`,
+auto-deploys from `main` with Workers Builds).
 
-1. On GitHub, make sure the **Cloudflare Workers and Pages** app is installed on the
-   `ChowdhurySabiha` account with access to `CakeShop` (https://github.com/settings/installations).
-2. Cloudflare dashboard → **Workers & Pages** → open `purple-wood-5303` → **Settings → Build** →
-   connect the Git repository `ChowdhurySabiha/CakeShop`, branch `main`.
-3. Build settings:
-   - **Build command:** leave empty
-   - **Deploy command:** `npx wrangler deploy` (the default)
-   - **Root directory:** `/`
-4. The Worker name must match `"name"` in `wrangler.jsonc` (currently `purple-wood-5303`).
-   If you rename the Worker or create a new one, change it there too.
+1. **Create the database:** Cloudflare dashboard → **Storage & Databases → D1 → Create** →
+   name it `crumbwise-db`. Its **Database ID** goes in `wrangler.jsonc`
+   (`database_id`). Done: `3d149b38-60dd-476b-bb57-07afef9b1b19`.
+2. **Create the tables automatically on each deploy:** Workers & Pages → `purple-wood-5303` →
+   **Settings → Build** → set the **Deploy command** to:
 
-**Without Git:** **Create application → Upload your static files**, then drag in the project
-folder (with `index.html` at the top level). Updates mean uploading again.
+   ```bash
+   npx wrangler d1 migrations apply crumbwise-db --remote && npx wrangler deploy
+   ```
 
-**Command line:**
+   (Or paste `migrations/0001_init.sql` into the D1 database's **Console** once.)
+3. **Email (optional, see section 4):** Worker → **Settings → Variables and Secrets** →
+   add a **Secret** named `BREVO_API_KEY`.
+4. Merge to `main`. Workers Builds applies migrations and deploys.
 
-```bash
-npx wrangler deploy
-```
+## 4. Sending emails with Brevo (free plan, no domain needed)
 
-`_headers` (security and caching headers) is applied automatically.
+1. Create a free account at brevo.com.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender** →
+   `crumbwise.business@gmail.com`, then click the confirmation link Brevo emails you.
+3. **SMTP & API → API Keys → Generate a new API key**. Save it as the `BREVO_API_KEY`
+   secret (section 3, step 3).
 
-## 5. Planning a Bangladesh edition and an international edition
+Emails sent from a Gmail address through another service can land in spam. A custom domain
+later (with Brevo's domain authentication) fixes this; then change `MAIL_FROM`.
+
+If no key is set and `TEST_MODE` is `"false"`, subscribing shows an error, because there'd be
+no way to deliver the link.
+
+## 5. Before taking real payments: checklist
+
+- [x] D1 database created and its ID in `wrangler.jsonc`.
+- [ ] Deploy command applies migrations.
+- [ ] Brevo sender confirmed and `BREVO_API_KEY` set.
+- [ ] Real payment gateway connected (bKash / Visa) — not built yet.
+- [ ] `TEST_MODE` set to `"false"`.
+- [ ] Review `terms.html` (refund wording in section 6) and `privacy.html`.
+
+## 6. Planning a Bangladesh edition and an international edition
 
 The site is written so a second edition is mostly a copy-and-edit job:
 
@@ -139,7 +127,7 @@ The site is written so a second edition is mostly a copy-and-edit job:
 - Mockup amounts inside the previews are written as plain text in `index.html`,
   so you can localise them per edition.
 
-## 6. Design system quick reference (`styles.css`)
+## 7. Design system quick reference (`styles.css`)
 
 | Token | Use |
 | --- | --- |

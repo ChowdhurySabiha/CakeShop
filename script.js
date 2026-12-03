@@ -20,10 +20,11 @@ const CONFIG = {
   // Decimal places for all amounts (price + calculator): 0 for taka, 2 for dollars.
   decimals: 0,
 
-  // How "Get the Kit" buttons work:
-  //   "manual-bkash" → opens a window with bKash payment steps (no payment gateway needed)
-  //   "link"         → sends buyers to checkoutUrl (use once you have a payment gateway link)
-  checkoutMode: "manual-bkash",
+  // How "Start Your Free Month" buttons work:
+  //   "link"         → sends visitors to checkoutUrl (the sign-up page)
+  //   "manual-bkash" → opens a window with bKash payment steps (old one-time sale; needs the
+  //                    #order-dialog markup, which has been removed from index.html)
+  checkoutMode: "link",
 
   // Manual bKash ordering. ⚠️ PLACEHOLDER: replace with your bKash number.
   bkashNumber: "01308310049",
@@ -32,9 +33,9 @@ const CONFIG = {
   // Shown to buyers as "usually within …". Keep it in line with the Terms (24 hours).
   deliveryTime: "24 hours",
 
-  // ⚠️ PLACEHOLDERS: replace with your real links before launch.
-  // Checkout link (only used when checkoutMode is "link"): your payment gateway page.
-  checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
+  // Where the sign-up buttons go (only used when checkoutMode is "link").
+  checkoutUrl: "/subscribe",
+  // ⚠️ PLACEHOLDER (no longer linked from the home page):
   // Free sample: e.g. a Google Sheets "make a copy" link or a file link.
   sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
   // Contact email shown in the FAQ and footer.
@@ -162,7 +163,7 @@ function applyConfig() {
     name: CONFIG.productName,
     brand: { "@type": "Brand", name: CONFIG.brandName },
     description:
-      "A digital toolkit for home bakers: order tracker, cake pricing calculator, custom cake order form, customer message templates and a beginner setup guide.",
+      "An online order tracker and custom cake order form for home bakers. First month free, then a monthly subscription.",
     offers: {
       "@type": "Offer",
       price: CONFIG.price.toFixed(2),

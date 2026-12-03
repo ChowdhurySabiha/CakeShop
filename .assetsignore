@@ -7,3 +7,9 @@ README.md
 wrangler.jsonc
 .assetsignore
 .gitignore
+.dev.vars
+src
+migrations
+tests
+package.json
+package-lock.json

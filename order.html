@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Custom Cake Order</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@500;600;700&text=%E0%A7%B3&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="app-body">
+  <main class="of" id="of">
+    <p class="loading" data-loading>Loading the order form…</p>
+    <div class="card" data-unavailable hidden>
+      <h1 class="auth__title">Order form unavailable</h1>
+      <p data-unavailable-msg></p>
+    </div>
+
+    <div data-ready hidden>
+      <header class="of__head">
+        <p class="eyebrow">Custom cake order</p>
+        <h1 data-bakery></h1>
+        <p data-intro></p>
+      </header>
+
+      <form novalidate data-order-form>
+        <div class="alert alert--error" role="alert" data-error hidden></div>
+        <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <fieldset class="card">
+          <legend>About you</legend>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="name">Your name *</label><input class="input" id="name" name="name" autocomplete="name" required maxlength="120"></div>
+            <div class="field"><label class="field__label" for="phone">Phone or WhatsApp number *</label><input class="input" id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="01XXXXXXXXX" maxlength="16"></div>
+          </div>
+          <div class="field"><span class="field__label" id="contact-l">How should we contact you?</span>
+            <div class="choices" role="radiogroup" aria-labelledby="contact-l" data-choices="contactBy" data-options='["WhatsApp","Phone call","Facebook Messenger","Instagram"]'></div></div>
+          <div class="field"><label class="field__label" for="social">Facebook or Instagram name (optional)</label><input class="input" id="social" name="social" maxlength="120"></div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Date and delivery</legend>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="occasion">Occasion *</label><select class="select" id="occasion" name="occasion" required></select></div>
+            <div class="field"><label class="field__label" for="date">Date you need the cake *</label><input class="input" id="date" name="date" type="date" required><span class="field__hint" data-notice></span></div>
+          </div>
+          <div class="field"><span class="field__label" id="time-l">Preferred time</span>
+            <div class="choices" role="radiogroup" aria-labelledby="time-l" data-choices="preferredTime" data-options='["Morning (9am–12pm)","Afternoon (12pm–4pm)","Evening (4pm–8pm)"]'></div></div>
+          <div class="field"><span class="field__label" id="delivery-l">Pickup or delivery? *</span>
+            <div class="choices" role="radiogroup" aria-labelledby="delivery-l" data-choices="delivery"></div></div>
+          <div class="field"><label class="field__label" for="address">Delivery address (only for delivery)</label><textarea class="textarea" id="address" name="address" maxlength="500" placeholder="House, road, area and a nearby landmark"></textarea></div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Your cake</legend>
+          <div class="field"><span class="field__label" id="size-l">Size *</span><div class="choices" role="radiogroup" aria-labelledby="size-l" data-choices="size"></div></div>
+          <div class="field"><span class="field__label" id="flavour-l">Flavour *</span><div class="choices" role="radiogroup" aria-labelledby="flavour-l" data-choices="flavour"></div>
+            <input class="input" name="flavourOther" maxlength="60" placeholder="Or type another flavour" aria-label="Another flavour"></div>
+          <div class="field"><span class="field__label" id="finish-l">Frosting or finish *</span><div class="choices" role="radiogroup" aria-labelledby="finish-l" data-choices="finish"></div></div>
+          <div class="field"><span class="field__label" id="tiers-l">Tiers</span><div class="choices" role="radiogroup" aria-labelledby="tiers-l" data-choices="tiers" data-options='["1 tier","2 tiers","3 tiers"]'></div></div>
+          <div class="field"><label class="field__label" for="design">Describe the design *</label><textarea class="textarea" id="design" name="design" required maxlength="1500" placeholder="Theme, decorations, toppers, anything you have in mind"></textarea>
+            <span class="field__hint">Have a photo? Send it to us on WhatsApp or Messenger after you submit.</span></div>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="colours">Colours (optional)</label><input class="input" id="colours" name="colours" maxlength="200" placeholder="Pink and white, gold accents"></div>
+            <div class="field"><label class="field__label" for="message">Message on the cake (optional)</label><input class="input" id="message" name="message" maxlength="120" placeholder="Happy 30th Nadia"></div>
+          </div>
+          <div class="field"><span class="field__label">Dietary needs</span>
+            <div class="choices" data-checks="dietary" data-options='["Eggless","Nut-free","Less sweet"]'></div></div>
+          <div class="field"><label class="field__label" for="budget">Budget (optional)</label><input class="input" id="budget" name="budget" maxlength="60"></div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Almost done</legend>
+          <div class="field"><label class="field__label" for="extra">Anything else we should know? (optional)</label><textarea class="textarea" id="extra" name="extra" maxlength="1500"></textarea></div>
+          <label class="check"><input type="checkbox" name="agree" required><span>I understand this is a request. My order is confirmed only after I pay the advance.</span></label>
+          <p class="field__hint">Your details go only to this bakery, to price and make your order.</p>
+          <button class="btn btn--primary btn--lg btn--block" type="submit">Send my cake request</button>
+        </fieldset>
+      </form>
+
+      <div class="card" data-thanks hidden style="text-align:center">
+        <h2 class="auth__title">Request sent 🎂</h2>
+        <p data-thanks-msg style="white-space:pre-line"></p>
+      </div>
+    </div>
+    <p class="of__powered">Order form by <a href="/">Crumbwise</a></p>
+  </main>
+  <script src="/assets/order-form.js"></script>
+</body>
+</html>
