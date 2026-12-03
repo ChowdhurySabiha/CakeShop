@@ -26,7 +26,7 @@ const CONFIG = {
   checkoutMode: "manual-bkash",
 
   // Manual bKash ordering. ⚠️ PLACEHOLDER: replace with your bKash number.
-  bkashNumber: "01XXXXXXXXX",
+  bkashNumber: "01308310049",
   // "Send Money" for a personal bKash account, "Make Payment" for a merchant account.
   bkashMethod: "Send Money",
   // Shown to buyers as "usually within …". Keep it in line with the Terms (24 hours).

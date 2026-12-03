@@ -72,7 +72,8 @@ const CONFIG = {
 ## 2. Before you publish: checklist
 
 - [x] `contactEmail` set in `script.js`.
-- [ ] Set `bkashNumber` (and `sampleDownloadUrl`) in `script.js`.
+- [x] `bkashNumber` set in `script.js` (personal account, Send Money).
+- [ ] Set `sampleDownloadUrl` in `script.js`.
 - [x] Live at https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev/ (set in the `<head>` of `index.html`: canonical, `og:url`,
       `og:image`, `twitter:image`). Update all four if you move to a custom domain.
 - [ ] Replace the placeholder text in `privacy.html` and `terms.html`.
