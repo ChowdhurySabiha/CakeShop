@@ -20,8 +20,20 @@ const CONFIG = {
   // Decimal places for all amounts (price + calculator): 0 for taka, 2 for dollars.
   decimals: 0,
 
+  // How "Get the Kit" buttons work:
+  //   "manual-bkash" → opens a window with bKash payment steps (no payment gateway needed)
+  //   "link"         → sends buyers to checkoutUrl (use once you have a payment gateway link)
+  checkoutMode: "manual-bkash",
+
+  // Manual bKash ordering. ⚠️ PLACEHOLDER: replace with your bKash number.
+  bkashNumber: "01308310049",
+  // "Send Money" for a personal bKash account, "Make Payment" for a merchant account.
+  bkashMethod: "Send Money",
+  // Shown to buyers as "usually within …". Keep it in line with the Terms (24 hours).
+  deliveryTime: "24 hours",
+
   // ⚠️ PLACEHOLDERS: replace with your real links before launch.
-  // Checkout: your payment page (bKash / card payment link, or a store like Payhip).
+  // Checkout link (only used when checkoutMode is "link"): your payment gateway page.
   checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
   // Free sample: e.g. a Google Sheets "make a copy" link or a file link.
   sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
@@ -111,6 +123,14 @@ function applyConfig() {
       return;
     }
 
+    if (type === "checkout" && CONFIG.checkoutMode === "manual-bkash" && $("#order-dialog")) {
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        openOrderDialog();
+      });
+      return;
+    }
+
     if (isPlaceholder(url)) {
       // Keep the in-page fallback href, but explain on click (useful while building).
       el.addEventListener("click", (event) => {
@@ -166,6 +186,98 @@ function showToast(html) {
   toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4500);
+}
+
+
+/* =================================================================
+   2b. Manual bKash order window
+   Shows payment steps and opens a pre-filled email to you. Nothing is
+   sent anywhere by the website itself.
+   ================================================================= */
+function orderEmailHref() {
+  const subject = `Order: ${CONFIG.productName}`;
+  const body = [
+    `Hi ${CONFIG.brandName},`,
+    "",
+    `I've sent ${formatMoney(CONFIG.price)} by bKash for the ${CONFIG.productName}.`,
+    "",
+    "bKash Transaction ID (TrxID): ",
+    "bKash number I paid from: ",
+    "Email to send the kit to: (this email, or write another)",
+    "",
+    "Thank you!",
+  ].join("\n");
+  return `mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function openOrderDialog() {
+  const dialog = $("#order-dialog");
+  if (!dialog) return;
+  if (typeof dialog.showModal === "function") {
+    dialog.showModal();
+  } else {
+    dialog.setAttribute("open", "");   // very old browsers
+  }
+  document.body.classList.add("dialog-open");
+}
+
+async function copyText(text, button) {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch (err) {
+    // Fallback for browsers without the Clipboard API
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    area.remove();
+  }
+  if (button) {
+    const label = button.dataset.label || button.textContent;
+    button.dataset.label = label;
+    button.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => { button.textContent = label; }, 1800);
+  }
+}
+
+function initOrderDialog() {
+  const dialog = $("#order-dialog");
+  if (!dialog) return;
+
+  $$("[data-bkash-number]", dialog).forEach((el) => { el.textContent = CONFIG.bkashNumber; });
+  $$("[data-bkash-method]", dialog).forEach((el) => { el.textContent = CONFIG.bkashMethod; });
+  $$("[data-delivery-time]", dialog).forEach((el) => { el.textContent = CONFIG.deliveryTime; });
+  $$("[data-order-email]", dialog).forEach((el) => { el.href = orderEmailHref(); });
+
+  // Owner-facing warning while the bKash number is still a placeholder
+  const warning = $("[data-bkash-warning]", dialog);
+  if (warning) warning.hidden = !/X/i.test(CONFIG.bkashNumber);
+
+  // Copy buttons
+  $$("[data-copy]", dialog).forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const value = btn.dataset.copy === "bkash" ? CONFIG.bkashNumber : CONFIG.contactEmail;
+      copyText(value, btn);
+    });
+  });
+
+  const close = () => {
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
+  };
+  $$("[data-close]", dialog).forEach((btn) => btn.addEventListener("click", close));
+
+  // Click on the dimmed backdrop closes the window
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) close();
+  });
+  dialog.addEventListener("close", () => document.body.classList.remove("dialog-open"));
 }
 
 
@@ -403,6 +515,7 @@ function initReveal() {
    ================================================================= */
 document.addEventListener("DOMContentLoaded", () => {
   applyConfig();
+  initOrderDialog();
   initHeader();
   initActiveNav();
   initAccordion();
