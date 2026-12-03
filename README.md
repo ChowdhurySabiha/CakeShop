@@ -37,6 +37,10 @@ const CONFIG = {
   currency: "BDT",          // ISO code: BDT, USD, GBP, EUR…
   locale: "en-BD",          // number formatting ("en-US" for dollars)
   decimals: 0,              // 0 for taka (৳650), 2 for dollars ($5.99)
+  checkoutMode: "manual-bkash", // or "link" once you have a payment gateway
+  bkashNumber: "01XXXXXXXXX",   // your bKash number
+  bkashMethod: "Send Money",    // "Make Payment" for a merchant account
+  deliveryTime: "24 hours",
   checkoutUrl: "https://YOUR-CHECKOUT-LINK.example.com/home-baker-order-kit",
   sampleDownloadUrl: "https://YOUR-SAMPLE-LINK.example.com/order-tracker-sample",
   contactEmail: "crumbwise.business@gmail.com",
@@ -49,7 +53,12 @@ const CONFIG = {
   `price: 5.99, currency: "USD", locale: "en-US", decimals: 2`.
 - The amounts inside the product previews (sample orders) are written in taka directly in
   `index.html`. Change them there if you switch currency.
-- **checkoutUrl**: paste your product link from a digital-product platform
+- **Ordering (manual bKash, current setup):** with `checkoutMode: "manual-bkash"`, every
+  "Get the Kit" button opens an order window: send the price to `bkashNumber` by bKash, then tap
+  "Email your TrxID", which opens a pre-filled email to `contactEmail`. You check the payment
+  and email the kit. The site itself collects nothing. A yellow note appears in the window
+  while `bkashNumber` is still the placeholder.
+- **checkoutUrl** (used when `checkoutMode` is `"link"`): paste your product link from a digital-product platform
   (for example Gumroad, Lemon Squeezy or Payhip; pick one that supports your country
   and payout method). Every "Get the Kit" button uses it.
 - **sampleDownloadUrl**: paste a link to your free sample (for example a Google Sheets
@@ -63,7 +72,7 @@ const CONFIG = {
 ## 2. Before you publish: checklist
 
 - [x] `contactEmail` set in `script.js`.
-- [ ] Set `checkoutUrl` and `sampleDownloadUrl` in `script.js`.
+- [ ] Set `bkashNumber` (and `sampleDownloadUrl`) in `script.js`.
 - [x] Live at https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev/ (set in the `<head>` of `index.html`: canonical, `og:url`,
       `og:image`, `twitter:image`). Update all four if you move to a custom domain.
 - [ ] Replace the placeholder text in `privacy.html` and `terms.html`.

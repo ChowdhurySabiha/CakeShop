@@ -658,8 +658,8 @@
         <ol class="steps">
           <li class="step reveal">
             <span class="step__num" aria-hidden="true">1</span>
-            <h3>Purchase and download</h3>
-            <p>Complete your purchase and receive the toolkit as a digital download, including links to every template and the setup guide.</p>
+            <h3>Order with bKash</h3>
+            <p>Send the payment with bKash and email us your transaction ID. We'll email you the kit, with links to every template and the setup guide.</p>
           </li>
           <li class="step reveal">
             <span class="step__num" aria-hidden="true">2</span>
@@ -700,7 +700,7 @@
               Get Your Order Kit
               <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
             </a>
-            <p class="pay-methods"><span class="pay-methods__label">Pay with</span><span class="pay-chip">bKash</span><span class="pay-chip">Visa card</span></p>
+            <p class="pay-methods"><span class="pay-methods__label">Pay with</span><span class="pay-chip">bKash</span></p>
             <p class="price-card__fine">Your download details are sent after payment is confirmed. <a class="text-link" href="terms.html#refunds">14-day refund policy</a>.</p>
           </div>
 
@@ -859,7 +859,7 @@
               </button>
             </h3>
             <div class="accordion__panel" id="faq-7" role="region" aria-labelledby="faq-7-btn">
-              <div class="accordion__inner"><p>It's a digital product. You can pay with bKash or a Visa card. After your payment is confirmed, you'll get access to a download containing the setup guide and the links you need to copy each template. Nothing is shipped physically.</p></div>
+              <div class="accordion__inner"><p>It's a digital product. You pay with bKash and email us your transaction ID. Once we've confirmed the payment, we'll email you a download containing the setup guide and the links you need to copy each template. Nothing is shipped physically.</p></div>
             </div>
           </div>
 
@@ -890,7 +890,7 @@
             Get Your Home Baker Order Kit
             <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
           </a>
-          <span class="final-cta__price">One-time <span data-price>৳650</span> · Pay with bKash or Visa card · No subscription</span>
+          <span class="final-cta__price">One-time <span data-price>৳650</span> · Pay with bKash · No subscription</span>
         </div>
       </div>
     </section>
@@ -943,5 +943,64 @@
 
   <!-- Small notice shown when a placeholder link is clicked (for the site owner) -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ============================================================
+       ORDER WINDOW (manual bKash ordering)
+       Opened by every "Get the Kit" button when CONFIG.checkoutMode is
+       "manual-bkash". The number, method and email come from CONFIG.
+       ============================================================ -->
+  <dialog class="order-dialog" id="order-dialog" aria-labelledby="order-title" aria-describedby="order-intro">
+    <div class="order-dialog__inner">
+      <button class="order-dialog__close" type="button" data-close aria-label="Close order window">
+        <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+      </button>
+
+      <p class="eyebrow">Order with bKash</p>
+      <h2 class="order-dialog__title" id="order-title">Get your Home Baker Order Kit</h2>
+      <p class="order-dialog__intro" id="order-intro"><strong data-price>৳650</strong> one-time · three quick steps</p>
+
+      <p class="order-dialog__warn" data-bkash-warning hidden>Site owner: set <code>bkashNumber</code> in script.js before sharing this page.</p>
+
+      <ol class="order-steps">
+        <li class="order-step">
+          <span class="order-step__num" aria-hidden="true">1</span>
+          <div class="order-step__body">
+            <h3>Send <span data-price>৳650</span> with bKash</h3>
+            <p>In the bKash app, choose <strong data-bkash-method>Send Money</strong> and send exactly <strong data-price>৳650</strong> to:</p>
+            <div class="copy-field">
+              <span class="copy-field__value" data-bkash-number>01XXXXXXXXX</span>
+              <button class="copy-field__btn" type="button" data-copy="bkash" aria-label="Copy bKash number">Copy</button>
+            </div>
+            <p class="order-step__hint">In the reference field, write <strong>Order Kit</strong>.</p>
+          </div>
+        </li>
+        <li class="order-step">
+          <span class="order-step__num" aria-hidden="true">2</span>
+          <div class="order-step__body">
+            <h3>Email us your Transaction ID</h3>
+            <p>bKash shows a <strong>Transaction ID (TrxID)</strong> after you pay. Send it to us, along with the email address where you'd like to receive the kit.</p>
+            <a class="btn btn--primary btn--block" href="#" data-order-email>
+              <svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>
+              Email your TrxID
+            </a>
+            <p class="order-step__hint">Email button not working? Send it to:</p>
+            <div class="copy-field copy-field--sm">
+              <span class="copy-field__value" data-email-text>crumbwise.business@gmail.com</span>
+              <button class="copy-field__btn" type="button" data-copy="email" aria-label="Copy email address">Copy</button>
+            </div>
+          </div>
+        </li>
+        <li class="order-step">
+          <span class="order-step__num" aria-hidden="true">3</span>
+          <div class="order-step__body">
+            <h3>Receive your kit by email</h3>
+            <p>We check your payment and email you the kit, usually within <span data-delivery-time>24 hours</span>.</p>
+          </div>
+        </li>
+      </ol>
+
+      <p class="order-dialog__fine"><strong>Never share your bKash PIN or OTP.</strong> We will never ask for it. By ordering, you agree to our <a class="text-link" href="terms.html">Terms</a>, including the <a class="text-link" href="terms.html#refunds">14-day refund policy</a>.</p>
+    </div>
+  </dialog>
 </body>
 </html>
