@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | Crumbwise</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@500;600;700&text=%E0%A7%B3&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="app-body">
+  <header class="app-top">
+    <div class="app-top__inner">
+      <a class="brand" href="#dashboard" aria-label="Crumbwise admin dashboard">
+        <img class="brand__mark" src="/assets/favicon.svg" alt="" width="36" height="36">
+        <span class="brand__text"><span class="brand__name">Crumbwise</span><span class="brand__tag">Admin</span></span>
+      </a>
+      <div class="app-top__right">
+        <span class="app-user"><strong data-user-name></strong><span data-user-email></span></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-logout>Log out</button>
+      </div>
+    </div>
+    <nav class="app-nav" aria-label="Admin" data-nav hidden>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#members">Members</a>
+      <a href="#payments">Payments</a>
+    </nav>
+  </header>
+
+  <div class="app-banner" data-banner hidden></div>
+  <main class="app-main" id="view" tabindex="-1">
+    <p class="loading">Loading…</p>
+  </main>
+
+  <!-- Record a payment -->
+  <dialog class="app-dialog" id="pay-dialog" aria-labelledby="pay-dialog-title">
+    <form method="dialog" novalidate>
+      <div class="app-dialog__head">
+        <h2 id="pay-dialog-title">Record a payment</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="app-dialog__body">
+        <p class="card__sub" data-pay-who></p>
+        <div class="alert alert--error" role="alert" data-dialog-error hidden></div>
+        <div class="form-row">
+          <div class="field"><label class="field__label" for="p-amount">Amount received (৳)</label><input class="input" id="p-amount" name="amount" type="number" min="1" step="1" inputmode="numeric" required></div>
+          <div class="field"><label class="field__label" for="p-months">Months it covers</label><select class="select" id="p-months" name="months"></select></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label class="field__label" for="p-method">Paid with</label><select class="select" id="p-method" name="method">
+            <option value="bkash">bKash</option><option value="card">Card</option><option value="cash">Cash</option><option value="other">Other</option>
+          </select></div>
+          <div class="field"><label class="field__label" for="p-ref">Reference / TrxID</label><input class="input" id="p-ref" name="reference" maxlength="80" placeholder="e.g. bKash TrxID"></div>
+        </div>
+        <div class="field"><label class="field__label" for="p-note">Note (only you see this)</label><input class="input" id="p-note" name="note" maxlength="300"></div>
+        <p class="field__hint" data-pay-preview></p>
+      </div>
+      <div class="app-dialog__foot">
+        <span class="spacer"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
+        <button class="btn btn--primary btn--sm" type="submit">Record payment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Stop access -->
+  <dialog class="app-dialog" id="suspend-dialog" aria-labelledby="suspend-dialog-title">
+    <form method="dialog" novalidate>
+      <div class="app-dialog__head">
+        <h2 id="suspend-dialog-title">Stop access</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="app-dialog__body">
+        <p data-suspend-who></p>
+        <ul class="plain-list">
+          <li>They're logged out and can't log in.</li>
+          <li>Their order form stops taking requests.</li>
+          <li>Their data is kept. You can restore access any time.</li>
+        </ul>
+        <div class="alert alert--error" role="alert" data-dialog-error hidden></div>
+        <div class="field"><label class="field__label" for="s-reason">Reason (only you see this)</label><input class="input" id="s-reason" name="reason" maxlength="300" placeholder="e.g. Shared account with another bakery"></div>
+      </div>
+      <div class="app-dialog__foot">
+        <span class="spacer"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
+        <button class="btn btn--danger btn--sm" type="submit">Stop access</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="app-toast" role="status" aria-live="polite" data-toast hidden></div>
+  <script src="/assets/admin.js"></script>
+</body>
+</html>

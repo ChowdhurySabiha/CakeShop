@@ -93,8 +93,8 @@
     login() {
       fetch("/api/me", { credentials: "same-origin" }).then((r) => { if (r.ok) location.href = "/app/"; });
       submit(async (d) => {
-        await api("/api/login", { email: d.email, password: d.password });
-        location.href = "/app/";
+        const out = await api("/api/login", { email: d.email, password: d.password });
+        location.href = out.user.role === "admin" ? "/admin/" : "/app/";
       });
     },
 

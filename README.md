@@ -23,10 +23,12 @@ Built with **plain HTML/CSS/JS** plus one **Cloudflare Worker** (`src/worker.js`
 ├── create-account.html       # Step 2: name, bakery, password (from the emailed link)
 ├── login.html, forgot-password.html, reset-password.html
 ├── app/index.html            # Members' area (dashboard, orders, calendar, form, settings, subscription)
+├── admin/index.html          # Admin area (dashboard, members, payments); see "Admin" below
 ├── order.html                # Public order form, served at /order/<slug>
 ├── assets/
 │   ├── auth.js               # Logic for the account pages
-│   ├── app.js, app.css       # Members' area
+│   ├── app.js, app.css       # Members' area (app.css also styles the admin area)
+│   ├── admin.js              # Admin area
 │   └── order-form.js         # Public order form
 ├── src/worker.js             # API: accounts, sessions, billing, orders, settings, public form
 ├── migrations/0001_init.sql  # Database tables
@@ -106,7 +108,33 @@ later (with Brevo's domain authentication) fixes this; then change `MAIL_FROM`.
 If no key is set and `TEST_MODE` is `"false"`, subscribing shows an error, because there'd be
 no way to deliver the link.
 
-## 5. Before taking real payments: checklist
+## 5. Admin
+
+The admin area is at `/admin/`. It shows members, their subscription status, payments and
+earnings. It deliberately can't show members' orders, customers or order form answers.
+
+From a member's page you can:
+- **Record a payment** received outside the website (for example bKash Send Money). It adds the
+  months paid to their access and counts towards your earnings. Test payments are never counted.
+- **Stop access**: logs them out, blocks logging in and closes their order form. Their data is
+  kept. **Restore access** undoes it.
+- **Make password reset link**: a one-hour link you can send them (for example on WhatsApp),
+  useful while emails aren't set up.
+
+**Make yourself the admin (one time):**
+1. Sign up on the live site (`/subscribe`) with the email you want to use as admin.
+   Use a different email from any bakery account.
+2. Cloudflare dashboard → **Storage & databases → D1 → crumbwise-db → Console**, run
+   (with your email):
+
+   ```sql
+   UPDATE users SET role = 'admin' WHERE email = 'you@example.com';
+   ```
+3. Log out and log in again. You'll go straight to `/admin/`.
+
+Admins don't need a subscription and aren't counted as members.
+
+## 6. Before taking real payments: checklist
 
 - [x] D1 database created and its ID in `wrangler.jsonc`.
 - [ ] Deploy command applies migrations.
@@ -115,7 +143,7 @@ no way to deliver the link.
 - [ ] `TEST_MODE` set to `"false"`.
 - [ ] Review `terms.html` (refund wording in section 6) and `privacy.html`.
 
-## 6. Planning a Bangladesh edition and an international edition
+## 7. Planning a Bangladesh edition and an international edition
 
 The site is written so a second edition is mostly a copy-and-edit job:
 
@@ -127,7 +155,7 @@ The site is written so a second edition is mostly a copy-and-edit job:
 - Mockup amounts inside the previews are written as plain text in `index.html`,
   so you can localise them per edition.
 
-## 7. Design system quick reference (`styles.css`)
+## 8. Design system quick reference (`styles.css`)
 
 | Token | Use |
 | --- | --- |
