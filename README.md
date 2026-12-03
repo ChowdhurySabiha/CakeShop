@@ -91,19 +91,20 @@ Cloudflare's dashboard now creates a **Worker** for Git-connected sites. `wrangl
 tells it to serve this folder as a static website (with `404.html` for unknown pages), and
 `.assetsignore` keeps `README.md`, config and git files from being published.
 
-**Connect GitHub (auto-deploys on every push to `main`)**
+**Live site:** https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev (Worker `purple-wood-5303`).
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create application** → **From Git repository**.
-2. Connect GitHub and choose the account that owns the repo (`ChowdhurySabiha`), then select `CakeShop`.
-3. Settings:
-   - **Project / Worker name:** `crumbwise` (must match `"name"` in `wrangler.jsonc`; if you pick
-     another name, change it there too)
-   - **Production branch:** `main`
+**Auto-deploy from GitHub (every merge to `main` goes live)**
+
+1. On GitHub, make sure the **Cloudflare Workers and Pages** app is installed on the
+   `ChowdhurySabiha` account with access to `CakeShop` (https://github.com/settings/installations).
+2. Cloudflare dashboard → **Workers & Pages** → open `purple-wood-5303` → **Settings → Build** →
+   connect the Git repository `ChowdhurySabiha/CakeShop`, branch `main`.
+3. Build settings:
    - **Build command:** leave empty
    - **Deploy command:** `npx wrangler deploy` (the default)
    - **Root directory:** `/`
-4. Deploy. The site is published at `https://crumbwise.<your-subdomain>.workers.dev`.
-   Add your own domain later under the Worker's **Settings → Domains & Routes**.
+4. The Worker name must match `"name"` in `wrangler.jsonc` (currently `purple-wood-5303`).
+   If you rename the Worker or create a new one, change it there too.
 
 **Without Git:** **Create application → Upload your static files**, then drag in the project
 folder (with `index.html` at the top level). Updates mean uploading again.
