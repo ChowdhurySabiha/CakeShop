@@ -96,13 +96,13 @@ To test emails locally, put `BREVO_API_KEY=...` in a `.dev.vars` file (it's git-
 
 ## 3. Deploy on Cloudflare (one-time setup)
 
-**Live site:** https://app.crumbwise.workers.dev (Worker `app`, account subdomain `crumbwise`,
+**Live site:** https://purple-wood-5303.chowdhurysabihaoyshe.workers.dev (Worker `purple-wood-5303`,
 auto-deploys from `main` with Workers Builds).
 
 1. **Create the database:** Cloudflare dashboard → **Storage & Databases → D1 → Create** →
    name it `crumbwise-db`. Its **Database ID** goes in `wrangler.jsonc`
    (`database_id`). Done: `3d149b38-60dd-476b-bb57-07afef9b1b19`.
-2. **Create the tables automatically on each deploy:** Workers & Pages → `app` →
+2. **Create the tables automatically on each deploy:** Workers & Pages → `purple-wood-5303` →
    **Settings → Build** → set the **Deploy command** to:
 
    ```bash
