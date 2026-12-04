@@ -33,7 +33,7 @@
     let out = {};
     try { out = await res.json(); } catch (_) { /* empty */ }
     if (res.status === 401) { location.href = "/login"; throw new Error("Please log in."); }
-    if (res.status === 402) { await refreshMe(); route(); throw new Error(out.error); }
+    if (res.status === 402) { if (await refreshMe()) route(); throw new Error(out.error); }
     if (!res.ok) throw new Error(out.error || "Something went wrong. Please try again.");
     return out;
   }
@@ -87,6 +87,9 @@
     if (b.state === "trial" && b.active) {
       const days = Math.max(0, Math.ceil((b.trialEndsAt - Date.now()) / 86400000));
       html = `<div class="alert alert--info"><span><strong>Free month:</strong> ${days} day${days === 1 ? "" : "s"} left (until ${esc(fmtStamp(b.trialEndsAt))}). Then ${esc(money(b.priceBdt))} a month.</span><a class="btn btn--ghost btn--sm" href="#billing">Subscription</a></div>`;
+    }
+    if (b.state === "checking") {
+      html = `<div class="alert alert--info"><span><strong>We're checking your bKash payment.</strong> Your account stays open until ${esc(fmtStamp(b.graceUntil))} while we do.</span><a class="btn btn--ghost btn--sm" href="#billing">Subscription</a></div>`;
     }
     el.innerHTML = html;
     el.hidden = !html;
@@ -1417,37 +1420,104 @@
     const b = state.user.billing;
     const status = b.state === "trial"
       ? `You're on your <strong>free month</strong> until <strong>${esc(fmtStamp(b.trialEndsAt))}</strong>. After that, it's ${esc(money(b.priceBdt))} a month.`
-      : `Your subscription is paid until <strong>${esc(fmtStamp(b.accessUntil))}</strong>.`;
+      : b.state === "checking"
+        ? `Your paid time ended on <strong>${esc(fmtStamp(b.accessUntil))}</strong>. We're checking the payment you sent.`
+        : `Your subscription is paid until <strong>${esc(fmtStamp(b.accessUntil))}</strong>.`;
     view.innerHTML = `
       <div class="page-head"><div><h1>Subscription</h1><p>Home Baker Order Kit · ${esc(money(b.priceBdt))} a month after your free month.</p></div></div>
       <section class="card">
         <h2>Your plan</h2>
         <p>${status}</p>
-        ${payBlock(b)}
+        <div data-pay-block><p class="loading">Loading…</p></div>
       </section>
       <section class="card"><h2>Payment history</h2><div data-payments><p class="loading">Loading…</p></div></section>`;
-    bindPay();
+    renderPayBlock(view.querySelector("[data-pay-block]"), true);
     try {
       const { payments } = await api("/api/billing/payments");
       view.querySelector("[data-payments]").innerHTML = payments.length
         ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Covers</th><th>Method</th><th class="num">Amount</th></tr></thead><tbody>${payments.map((p) =>
-            `<tr><td>${esc(fmtStamp(p.createdAt))}</td><td>${esc(fmtStamp(p.periodStart))} – ${esc(fmtStamp(p.periodEnd))}</td><td>${p.method === "test" ? "Test payment" : esc(p.method)}</td><td class="num">${esc(money(p.amount))}</td></tr>`).join("")}</tbody></table></div>`
+            `<tr><td>${esc(fmtStamp(p.createdAt))}</td><td>${esc(fmtStamp(p.periodStart))} – ${esc(fmtStamp(p.periodEnd))}</td><td>${p.method === "test" ? "Test payment" : p.method === "bkash" ? `bKash<div class="muted">${esc(p.reference || "")}</div>` : esc(p.method)}</td><td class="num">${esc(money(p.amount))}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="empty">No payments yet.</p>`;
     } catch (_) { /* shown by api() */ }
   }
 
-  function payBlock(b) {
-    if (!b.testMode) {
-      return `<p class="field__hint" style="margin-top:12px">Online payment with bKash and Visa card is coming soon. We'll email you before your free month ends.</p>`;
+  // How to pay: manual bKash when the admin has switched it on, otherwise the
+  // pretend test button (test mode) or a note that payments are coming soon.
+  async function renderPayBlock(slot, onBillingPage) {
+    const b = state.user.billing;
+    let info;
+    try {
+      const res = await fetch("/api/billing/bkash", { credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      info = await res.json();
+    } catch (_) {
+      slot.innerHTML = `<div class="alert alert--error">We couldn't load the payment details. Please refresh the page.</div>`;
+      return;
     }
-    return `<div class="alert alert--info" style="margin-top:16px">Test mode: real bKash and Visa card payments aren't connected yet. The button below pretends a payment went through and adds 30 days.</div>
-      <button class="btn btn--primary" type="button" data-pay>Pay ${esc(money(b.priceBdt))} (test)</button>`;
-  }
+    if (!slot.isConnected) return;
+    const pending = info.claims.find((c) => c.status === "pending");
+    const last = info.claims[0];
+    let html = "";
 
-  function bindPay() {
-    const btn = view.querySelector("[data-pay]");
-    if (!btn) return;
-    btn.addEventListener("click", async () => {
+    if (pending) {
+      html += `<div class="alert alert--info pay-status"><span><strong>We're checking your bKash payment</strong> of ${esc(money(pending.amount))} for ${pending.months} month${pending.months === 1 ? "" : "s"} (TrxID ${esc(pending.trxId)}), sent on ${esc(fmtStamp(pending.createdAt))}.
+        ${b.graceUntil ? ` Your account stays open until ${esc(fmtStamp(b.graceUntil))} while we check.` : b.active ? "" : " We'll open your account as soon as it's confirmed."}
+        If it's taking a while, email us at <a class="text-link" href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>.</span></div>`;
+    } else if (last && last.status === "rejected") {
+      html += `<div class="alert alert--error pay-status"><span><strong>We couldn't confirm your payment</strong> with TrxID ${esc(last.trxId)}: ${esc(last.reason.replace(/[.!?]?$/, "."))} Please check the details and send them again below, or email us at <a class="text-link" href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>.</span></div>`;
+    }
+
+    if (info.bkash && !pending) {
+      const options = [1, 3, 6, 12].map((m) => `<option value="${m}">${m} month${m === 1 ? "" : "s"}: ${esc(money(m * info.priceBdt))}</option>`).join("");
+      html += `
+        <form class="bkash-pay" data-bkash-form novalidate>
+          <h3>${b.state === "trial" ? "Pay when you're ready" : "Pay with bKash"}</h3>
+          <div class="alert alert--error" role="alert" data-err hidden></div>
+          <div class="field"><label class="field__label" for="b-months">How many months?</label>
+            <select class="select" id="b-months" name="months" style="max-width:280px">${options}</select></div>
+          <ol class="bkash-steps">
+            <li>Open your bKash app (or dial *247#) and choose <strong>${esc(info.bkash.method)}</strong>.</li>
+            <li>Send to <strong class="bkash-num">${esc(info.bkash.number)}</strong> <button class="btn btn--ghost btn--sm" type="button" data-copy="${esc(info.bkash.number)}">Copy number</button></li>
+            <li>Amount: <strong data-amount>${esc(money(info.priceBdt))}</strong>. In <strong>Reference</strong>, you can write your email.</li>
+            <li>After paying, bKash shows a <strong>Transaction ID (TrxID)</strong>, also sent to you by SMS. Enter it here with the number you paid from.</li>
+          </ol>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="b-trx">Transaction ID (TrxID)</label><input class="input" id="b-trx" name="trxId" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. 9BC4D7E2F1"></div>
+            <div class="field"><label class="field__label" for="b-sender">bKash number you paid from</label><input class="input" id="b-sender" name="sender" type="tel" inputmode="tel" maxlength="20" placeholder="01XXXXXXXXX"></div>
+          </div>
+          <button class="btn btn--primary" type="submit" style="margin-top:14px">Send for checking</button>
+          <p class="field__hint" style="margin-top:8px">We check every payment by hand.${info.graceDays ? ` ${b.state === "trial" || b.state === "active" ? "Your new months are added after your current time ends." : `While we check, your account stays open for up to ${info.graceDays} days.`}` : ""}</p>
+        </form>`;
+    } else if (!info.bkash && b.testMode) {
+      html += `<div class="alert alert--info" style="margin-top:16px">Test mode: real payments aren't switched on yet. The button below pretends a payment went through and adds 30 days.</div>
+        <button class="btn btn--primary" type="button" data-pay>Pay ${esc(money(b.priceBdt))} (test)</button>`;
+    } else if (!info.bkash) {
+      html += `<p class="field__hint" style="margin-top:12px">Payment by bKash is coming soon. If you'd like to pay now, email us at <a class="text-link" href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>.</p>`;
+    }
+    slot.innerHTML = html;
+
+    slot.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", () => copy(btn.dataset.copy)));
+    const form = slot.querySelector("[data-bkash-form]");
+    if (form) {
+      const amount = form.querySelector("[data-amount]");
+      form.months.addEventListener("change", () => { amount.textContent = money(Number(form.months.value) * info.priceBdt); });
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = form.querySelector("[data-err]");
+        const btn = form.querySelector("[type=submit]");
+        err.hidden = true;
+        btn.disabled = true;
+        try {
+          const out = await api("/api/billing/bkash", "POST", { months: Number(form.months.value), trxId: form.trxId.value, sender: form.sender.value });
+          state.user = out.user;
+          toast("Sent. We'll check it soon.");
+          if (onBillingPage || location.hash === "#billing" || !state.user.billing.active) route();
+          else location.hash = "#billing";
+        } catch (x) { err.textContent = x.message; err.hidden = false; btn.disabled = false; }
+      });
+    }
+    const btn = slot.querySelector("[data-pay]");
+    if (btn) btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {
         const out = await api("/api/billing/test-pay", "POST", {});
@@ -1466,9 +1536,9 @@
         <p>${b.paidUntil ? "Your last payment covered you until" : "Your free month ended on"} <strong>${esc(fmtStamp(b.accessUntil))}</strong>. Renew to get back to your orders. Everything you've saved is kept safe.</p>
         <div class="price-big">${esc(money(b.priceBdt))}</div>
         <p style="margin-bottom:6px">per month</p>
-        ${payBlock(b)}
+        <div data-pay-block><p class="loading">Loading…</p></div>
       </div></div>`;
-    bindPay();
+    renderPayBlock(view.querySelector("[data-pay-block]"), false);
   }
 
   // ---------------------------------------------------------------- start

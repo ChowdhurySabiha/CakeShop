@@ -24,7 +24,9 @@
   "vars": {
     "PRICE_BDT": "650",
     "TRIAL_DAYS": "30",
-    // "true" = pretend payments for testing. Set to "false" once a real gateway is connected.
+    // "true" = sign-up links shown on screen when no email key is set, and a pretend
+    // "Pay" button while bKash payments are off (switch them on in the admin area).
+    // Set to "false" once Brevo emails are set up.
     "TEST_MODE": "true",
     "MAIL_FROM": "crumbwise.business@gmail.com",
     "MAIL_FROM_NAME": "Crumbwise"
