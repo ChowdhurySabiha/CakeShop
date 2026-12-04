@@ -58,6 +58,77 @@
     $("[data-ready]").hidden = false;
   }
 
+  // ---------------------------------------------------------------- design photos
+  // Each photo is resized in the browser (longest side 1600px) and saved as a
+  // JPEG. That keeps uploads small on mobile data and drops hidden details
+  // such as the location a photo was taken.
+  const MAX_PHOTOS = 3;
+  const photos = []; // data URLs
+  const photoList = $("[data-photo-list]");
+  const photoInput = $("[data-photo-input]");
+  const photoMsg = $("[data-photo-msg]");
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`We couldn't open ${file.name}. Please choose a JPG or PNG photo.`)); };
+      img.src = url;
+    });
+  }
+
+  async function shrink(file) {
+    const okType = /^image\/(jpeg|png)$/.test(file.type) || (!file.type && /\.(jpe?g|png)$/i.test(file.name));
+    if (!okType) throw new Error(`${file.name} isn't a JPG or PNG photo.`);
+    if (file.size > 25 * 1024 * 1024) throw new Error(`${file.name} is too large. Please choose a photo under 25 MB.`);
+    const img = await loadImage(file);
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // transparent PNGs get a white background
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    let quality = 0.82;
+    let url = canvas.toDataURL("image/jpeg", quality);
+    while (url.length * 0.75 > 900000 && quality > 0.4) { quality -= 0.14; url = canvas.toDataURL("image/jpeg", quality); }
+    if (url.length * 0.75 > 950000) throw new Error(`${file.name} is too large. Please choose a smaller photo.`);
+    return url;
+  }
+
+  function drawPhotos() {
+    photoList.innerHTML = "";
+    photos.forEach((src, i) => {
+      const item = document.createElement("div");
+      item.className = "photo-item";
+      const img = Object.assign(document.createElement("img"), { src, alt: `Design photo ${i + 1}` });
+      const rm = Object.assign(document.createElement("button"), { type: "button", className: "photo-remove", textContent: "×" });
+      rm.setAttribute("aria-label", `Remove photo ${i + 1}`);
+      rm.addEventListener("click", () => { photos.splice(i, 1); drawPhotos(); photoMsg.textContent = "Photo removed."; });
+      item.append(img, rm);
+      photoList.appendChild(item);
+    });
+    $("[data-photo-add]").hidden = photos.length >= MAX_PHOTOS;
+  }
+
+  photoInput.addEventListener("change", async () => {
+    const files = [...photoInput.files];
+    photoInput.value = "";
+    if (!files.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    const problems = [];
+    if (files.length > room) problems.push(`You can add up to ${MAX_PHOTOS} photos, so we added the first ${room}.`);
+    photoMsg.textContent = "Adding photos…";
+    for (const file of files.slice(0, room)) {
+      try { photos.push(await shrink(file)); }
+      catch (err) { problems.push(err.message); }
+    }
+    drawPhotos();
+    photoMsg.textContent = problems.join(" ") || `${photos.length} photo${photos.length === 1 ? "" : "s"} added.`;
+  });
+
   function radio(name) {
     const el = form.querySelector(`input[name="${name}"]:checked`);
     return el ? el.value : "";
@@ -75,6 +146,7 @@
       design: v("design"), colours: v("colours"), message: v("message"),
       dietary: [...form.querySelectorAll('input[name="dietary"]:checked')].map((i) => i.value).join(", "),
       budget: v("budget"), extra: v("extra"), agree: form.agree.checked,
+      photos: photos.slice(),
     };
     const missing = [
       [!data.name, "your name"], [!data.phone, "your phone number"], [!data.occasion, "the occasion"], [!data.date, "the date"],
@@ -85,7 +157,9 @@
     if (missing.length) return show(`Please add ${missing.join(", ")}.`);
     if (!data.agree) return show("Please tick the box at the end to confirm you understand how ordering works.");
     const btn = form.querySelector('[type="submit"]');
+    const label = btn.textContent;
     btn.disabled = true;
+    if (photos.length) btn.textContent = "Sending your request and photos…";
     try {
       const res = await fetch(`/api/public/form/${slug}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
       const out = await res.json().catch(() => ({}));
@@ -95,7 +169,7 @@
       $("[data-thanks]").hidden = false;
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) { show(err.message); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.textContent = label; }
   });
 
   load();

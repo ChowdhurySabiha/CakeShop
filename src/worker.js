@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
     flavours: ["Chocolate", "Vanilla", "Red velvet", "Black forest", "Strawberry", "Coffee"],
     finishes: ["Whipped cream", "Buttercream", "Chocolate ganache", "Fondant", "Not sure, please suggest"],
     deliveryAreas: ["Pickup", "Delivery inside my area", "Delivery outside my area"],
-    thankYou: "Thank you! We've received your cake request and will reply with a price soon. If you have a design photo, please send it to us on WhatsApp or Messenger.",
+    thankYou: "Thank you! We've received your cake request and will reply with a price soon.",
   },
   // Pricing Calculator
   pricing: {
@@ -144,6 +144,9 @@ async function api(request, env, url) {
     if (method === "PUT") return updateOrder(request, env, Number(m[1]));
     if (method === "DELETE") return deleteOrder(request, env, Number(m[1]));
   }
+  if ((m = path.match(/^\/api\/orders\/(\d+)\/photos\/(\d+)$/)) && method === "GET") {
+    return orderPhoto(request, env, Number(m[1]), Number(m[2]));
+  }
   if ((m = path.match(/^\/api\/recipes\/(\d+)$/))) {
     if (method === "PUT") return updateRecipe(request, env, Number(m[1]));
     if (method === "DELETE") return deleteRecipe(request, env, Number(m[1]));
@@ -178,9 +181,11 @@ function json(data, status = 200, headers = {}) {
 }
 
 // Blocks cross-site form posts: API writes must be same-origin JSON requests.
+// DELETE has no body; browsers never send a cross-site DELETE without a CORS
+// preflight (which this API doesn't allow), and the Origin check still applies.
 function checkSameOrigin(request, url) {
   const type = request.headers.get("Content-Type") || "";
-  if (!type.startsWith("application/json")) fail(415, "Expected JSON.");
+  if (request.method !== "DELETE" && !type.startsWith("application/json")) fail(415, "Expected JSON.");
   const origin = request.headers.get("Origin");
   if (origin && origin !== url.origin) fail(403, "Cross-site request blocked.");
 }
@@ -872,6 +877,8 @@ async function deleteOrder(request, env, id) {
   const user = await requireMember(request, env);
   const res = await env.DB.prepare("DELETE FROM orders WHERE id = ? AND user_id = ?").bind(id, user.id).run();
   if (!res.meta.changes) fail(404, "That order wasn't found.");
+  // Also removed by the foreign key cascade; deleted here too so photos never outlive their order.
+  await env.DB.prepare("DELETE FROM order_photos WHERE order_id = ? AND user_id = ?").bind(id, user.id).run();
   return json({ ok: true });
 }
 
@@ -933,6 +940,14 @@ async function publicSubmit(request, env, slug) {
   };
   if (!answers.flavour) fail(400, "Please choose a flavour.");
   if (!answers.design) fail(400, "Please describe the design.");
+  const photos = readPhotos(data.photos);
+  if (photos.length) {
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM order_photos WHERE user_id = ? AND created_at > ?")
+      .bind(user.id, Date.now() - DAY).first();
+    if (recent.n + photos.length > MAX_PHOTOS_PER_DAY) {
+      fail(429, "This bakery has received a lot of photos today. Please send your request without photos and share them on WhatsApp or Messenger instead.");
+    }
+  }
 
   const notes = [
     answers.design && `Design: ${answers.design}`,
@@ -944,7 +959,7 @@ async function publicSubmit(request, env, slug) {
     answers.extra && `Note: ${answers.extra}`,
   ].filter(Boolean).join("\n");
 
-  await insertOrder(env, user.id, {
+  const order = await insertOrder(env, user.id, {
     customer: name,
     phone,
     channel: "Order form",
@@ -957,6 +972,16 @@ async function publicSubmit(request, env, slug) {
     status: 0,
     notes,
   }, "form", answers);
+  if (photos.length) {
+    const now = Date.now();
+    const ids = [];
+    for (const ph of photos) {
+      const row = await env.DB.prepare("INSERT INTO order_photos (order_id, user_id, mime, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id")
+        .bind(order.id, user.id, ph.mime, ph.bytes.length, ph.bytes.buffer, now).first();
+      ids.push(row.id);
+    }
+    await env.DB.prepare("UPDATE orders SET details = ? WHERE id = ?").bind(JSON.stringify({ ...answers, photos: ids }), order.id).run();
+  }
   return json({ ok: true, thankYou: f.thankYou });
 }
 
@@ -1298,4 +1323,47 @@ async function adminPutConfig(request, env) {
   const put = (k, v) => env.DB.prepare("INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)").bind(k, v);
   await env.DB.batch([put("bkash_number", number), put("bkash_type", type), put("bkash_enabled", String(enabled))]);
   return json({ config: await getConfig(env) });
+}
+
+// ------------------------------------------------------------------ order form photos
+const MAX_PHOTOS = 3;
+const MAX_PHOTO_BYTES = 1000000;  // after resizing in the browser most are far smaller
+const MAX_PHOTOS_PER_DAY = 100;   // per bakery, so a form can't be used to fill the database
+
+// Photos arrive as data URLs. Only real JPEG and PNG files are kept, checked by
+// their first bytes rather than by what the browser says they are.
+function readPhotos(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) fail(400, "Invalid photos.");
+  if (list.length > MAX_PHOTOS) fail(400, `You can add up to ${MAX_PHOTOS} photos.`);
+  return list.map((p) => {
+    const m = typeof p === "string" && p.match(/^data:image\/(?:jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!m) fail(400, "Photos must be JPG or PNG images.");
+    if (m[1].length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4) fail(400, "One of the photos is too large. Please choose a smaller one.");
+    const bin = atob(m[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+    if (!jpeg && !png) fail(400, "Photos must be JPG or PNG images.");
+    return { mime: jpeg ? "image/jpeg" : "image/png", bytes };
+  });
+}
+
+// Only the baker who owns the order can see its photos.
+async function orderPhoto(request, env, orderId, photoId) {
+  const user = await requireMember(request, env);
+  const row = await env.DB.prepare(
+    "SELECT p.mime, p.data, o.number FROM order_photos p JOIN orders o ON o.id = p.order_id WHERE p.id = ? AND p.order_id = ? AND o.user_id = ?"
+  ).bind(photoId, orderId, user.id).first();
+  if (!row) fail(404, "That photo wasn't found.");
+  return new Response(new Uint8Array(row.data), {
+    headers: {
+      "Content-Type": row.mime,
+      "Content-Disposition": `inline; filename="order-${row.number}-photo-${photoId}.${row.mime === "image/png" ? "png" : "jpg"}"`,
+      "Cache-Control": "private, max-age=86400",
+      "Content-Security-Policy": "default-src 'none'",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

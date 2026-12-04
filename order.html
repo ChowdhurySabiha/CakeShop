@@ -64,7 +64,17 @@
           <div class="field"><span class="field__label" id="finish-l">Frosting or finish *</span><div class="choices" role="radiogroup" aria-labelledby="finish-l" data-choices="finish"></div></div>
           <div class="field"><span class="field__label" id="tiers-l">Tiers</span><div class="choices" role="radiogroup" aria-labelledby="tiers-l" data-choices="tiers" data-options='["1 tier","2 tiers","3 tiers"]'></div></div>
           <div class="field"><label class="field__label" for="design">Describe the design *</label><textarea class="textarea" id="design" name="design" required maxlength="1500" placeholder="Theme, decorations, toppers, anything you have in mind"></textarea>
-            <span class="field__hint">Have a photo? Send it to us on WhatsApp or Messenger after you submit.</span></div>
+</div>
+          <div class="field">
+            <span class="field__label" id="photos-l">Design photos (optional)</span>
+            <span class="field__hint" style="margin-bottom:8px">Add up to 3 JPG or PNG photos, for example a cake you like or a picture for the topper.</span>
+            <div class="photo-list" data-photo-list aria-labelledby="photos-l"></div>
+            <label class="btn btn--ghost btn--sm photo-add" data-photo-add>
+              <input class="photo-input" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple data-photo-input aria-describedby="photo-msg">
+              + Add photos
+            </label>
+            <span class="field__hint" id="photo-msg" role="status" aria-live="polite" data-photo-msg></span>
+          </div>
           <div class="form-row">
             <div class="field"><label class="field__label" for="colours">Colours (optional)</label><input class="input" id="colours" name="colours" maxlength="200" placeholder="Pink and white, gold accents"></div>
             <div class="field"><label class="field__label" for="message">Message on the cake (optional)</label><input class="input" id="message" name="message" maxlength="120" placeholder="Happy 30th Nadia"></div>
