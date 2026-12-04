@@ -4,7 +4,7 @@
    ================================================================= */
 
 /* ---------- shared form controls ---------- */
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; align-content: start; }
 .field + .field { margin-top: 16px; }
 .field__label { font-weight: 600; font-size: var(--fs-sm); }
 .field__hint { font-size: var(--fs-xs); color: var(--ink-2); }
@@ -21,6 +21,7 @@
 }
 .textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--cocoa); box-shadow: 0 0 0 3px rgba(74, 49, 40, .12); }
+.input[type="date"], .input[type="time"] { height: 46px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: var(--fs-sm); }
 .check input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--cocoa); flex: none; }
 .form-row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
@@ -132,7 +133,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--blush); color: var(--rose); margin-left: 6px; vertical-align: 1px; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
-.toolbar .input, .toolbar .select { width: auto; min-height: 40px; }
+.toolbar .input, .toolbar .select { width: auto; min-height: 0; height: 42px; padding-block: 0; }
 .toolbar .input { flex: 1 1 220px; }
 
 .status-list { display: grid; gap: 8px; }
@@ -258,7 +259,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .calc-row { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0, 1fr) 150px 80px 38px; }
 .calc-row--dec { grid-template-columns: minmax(0, 1fr) 120px 38px; }
 .calc-row--head, .ing-row--head { font-size: var(--fs-xs); font-weight: 700; color: var(--ink-2); }
-.calc-row .input, .calc-row .select, .ing-row .input, .ing-row .select { min-height: 40px; }
+.calc-row .input, .calc-row .select, .ing-row .input, .ing-row .select { min-height: 0; height: 42px; padding-block: 0; }
 .calc-amount { display: flex; align-items: center; gap: 6px; }
 .calc-amount .input { min-width: 0; }
 .calc-amount .unit { font-size: var(--fs-xs); color: var(--ink-2); min-width: 22px; }
