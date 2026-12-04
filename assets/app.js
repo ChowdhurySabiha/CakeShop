@@ -101,8 +101,44 @@
     state.settings = s.settings;
     state.orders = o.orders;
     document.querySelector("[data-bakery-name]").textContent = state.settings.bakeryName || "My bakery";
-    document.title = `${state.settings.bakeryName || "My bakery"} | Crumbwise`;
+    updateTitle();
   }
+
+  // ---------------------------------------------------------------- tab title
+  // "(2) Mitu's Cakes | Crumbwise" while 2 order form requests wait for a quote.
+  const newRequests = () => state.orders.filter((o) => o.status === 0 && o.source === "form");
+  function updateTitle() {
+    if (!state.settings) return;
+    const n = newRequests().length;
+    document.title = `${n ? `(${n}) ` : ""}${state.settings.bakeryName || "My bakery"} | Crumbwise`;
+  }
+
+  // Every few minutes, check for new requests so the title stays current even
+  // when the tab is in the background. If something changed, reload the orders
+  // and redraw the page, unless the baker is in the middle of typing.
+  const CHECK_EVERY = 3 * 60 * 1000;
+  let lastCheck = Date.now();
+  async function checkNewRequests() {
+    if (!state.settings || !state.user.billing.active || Date.now() - lastCheck < 30000) return;
+    lastCheck = Date.now();
+    let out;
+    try {
+      const res = await fetch("/api/orders/new-count", { credentials: "same-origin" });
+      if (!res.ok) return;
+      out = await res.json();
+    } catch (_) { return; } // offline: try again next time
+    const mine = newRequests();
+    const latest = mine.reduce((m, o) => Math.max(m, o.id), 0);
+    if (out.count === mine.length && out.latest === latest) return;
+    try { state.orders = (await api("/api/orders")).orders; } catch (_) { return; }
+    updateTitle();
+    const busy = document.querySelector("dialog[open]") || (document.activeElement && view.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+    const name = location.hash.slice(1) || "dashboard";
+    if (!busy && ["dashboard", "orders", "calendar"].includes(name)) route();
+    if (out.latest > latest) toast(out.count === 1 ? "New order request from your form" : `${out.count} order requests waiting for a quote`);
+  }
+  setInterval(checkNewRequests, CHECK_EVERY);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNewRequests(); });
 
   // ---------------------------------------------------------------- router
   const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, messages: renderMessages, form: renderFormSettings, settings: renderSettings, billing: renderBilling, guide: renderGuide };
@@ -123,6 +159,7 @@
       else a.removeAttribute("aria-current");
     });
     routes[name]();
+    updateTitle();
   }
   window.addEventListener("hashchange", () => { route(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
 
@@ -1234,7 +1271,7 @@
       <section class="card">
         <h2>3. How to use each tool</h2>
         ${tool("Dashboard", `<p>Your day at a glance: orders due today and this week, orders waiting for an advance, and the balance still to collect.</p>
-          <ul><li>A blue note means new requests from your order form are waiting.</li><li>A red note means an order's delivery date has passed but it isn't marked ${st(5)}. Usually you just forgot to update it.</li></ul>`)}
+          <ul><li>A blue note means new requests from your order form are waiting. While Crumbwise is open, the browser tab also shows how many, for example “(2) ${esc(state.settings.bakeryName || "Your bakery")}”, and it checks for new ones every few minutes.</li><li>A red note means an order's delivery date has passed but it isn't marked ${st(5)}. Usually you just forgot to update it.</li></ul>`)}
         ${tool("Orders", `<ul><li>Press <strong>+ New order</strong> to add one, or click any order to change it.</li>
           <li>Search by name, phone or cake. Use the list on the right to see open orders, a single step, late orders or everything.</li>
           <li><strong>Balance</strong> is the total minus what's been paid. It turns red once the cake is ready and still unpaid.</li>

@@ -13,6 +13,9 @@ their account, and then use the tools online:
   photos: resized in the browser (longest side 1600px, JPEG, under 1 MB), checked by their first
   bytes on the server, stored in D1 (`order_photos`) and shown only to the baker who owns the
   order. Photos are deleted with their order; at most 100 a day per bakery.
+  While the members' area is open, the browser tab shows how many form requests are waiting
+  for a quote, e.g. "(2) Mitu's Cakes | Crumbwise". It checks `/api/orders/new-count` every
+  3 minutes (about 480 small requests a day per open tab; the Workers free plan allows 100,000).
 - **Message Templates**: replies for each step of an order and for trickier moments, in English
   and Bangla (`assets/message-templates.js`). From an order, "Message customer" fills in the
   customer's name, cake, date, price, advance, balance and the baker's bKash details, then copies

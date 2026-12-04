@@ -125,6 +125,7 @@ async function api(request, env, url) {
     ["GET", "/api/settings", getSettings],
     ["PUT", "/api/settings", putSettings],
     ["GET", "/api/orders", listOrders],
+    ["GET", "/api/orders/new-count", newRequestCount],
     ["POST", "/api/orders", createOrder],
     ["POST", "/api/account/delete", deleteAccount],
     ["GET", "/api/recipes", listRecipes],
@@ -839,6 +840,16 @@ async function listOrders(request, env) {
     `SELECT ${ORDER_COLUMNS} FROM orders WHERE user_id = ? ORDER BY (delivery_date IS NULL), delivery_date, number LIMIT 5000`
   ).bind(user.id).all();
   return json({ orders: results.map(parseOrder) });
+}
+
+// A small check the members' area makes every few minutes, so the browser tab
+// can show how many order form requests are waiting for a quote.
+async function newRequestCount(request, env) {
+  const user = await requireMember(request, env);
+  const row = await env.DB.prepare(
+    "SELECT COUNT(*) AS count, COALESCE(MAX(id), 0) AS latest FROM orders WHERE user_id = ? AND status = 0 AND source = 'form'"
+  ).bind(user.id).first();
+  return json({ count: row.count, latest: row.latest });
 }
 
 async function insertOrder(env, userId, o, source = "manual", details = null) {
