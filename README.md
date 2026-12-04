@@ -9,7 +9,10 @@ their account, and then use the tools online:
   once; price a cake from its recipe, save cakes to reuse, copy a price message for the customer,
   and turn a price into an order (or set an existing order's total).
 - **Order Form**: each baker gets a public link (`/order/<their-bakery>`) that customers fill
-  in. Requests land in the baker's orders as "Enquiry".
+  in. Requests land in the baker's orders as "Enquiry". Customers can add up to 3 JPG/PNG design
+  photos: resized in the browser (longest side 1600px, JPEG, under 1 MB), checked by their first
+  bytes on the server, stored in D1 (`order_photos`) and shown only to the baker who owns the
+  order. Photos are deleted with their order; at most 100 a day per bakery.
 - **Message Templates**: replies for each step of an order and for trickier moments, in English
   and Bangla (`assets/message-templates.js`). From an order, "Message customer" fills in the
   customer's name, cake, date, price, advance, balance and the baker's bKash details, then copies

@@ -24,6 +24,7 @@
   const fmtStamp = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   async function api(path, method = "GET", data) {
+    if (data === undefined && method !== "GET") data = {};
     const res = await fetch(path, {
       method,
       headers: data !== undefined ? { "Content-Type": "application/json" } : {},
@@ -278,6 +279,10 @@
         ["Colours", d.colours], ["Message on cake", d.message], ["Dietary", d.dietary], ["Budget", d.budget], ["Anything else", d.extra],
       ].filter(([, v]) => v);
       dialog.querySelector("[data-details-text]").textContent = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
+      const ph = Array.isArray(d.photos) ? d.photos.filter((id) => Number.isInteger(id)) : [];
+      const box = dialog.querySelector("[data-details-photos]");
+      box.innerHTML = ph.length ? `<p class="field__label" style="margin-top:12px">Design photos <span class="muted">(tap to open full size)</span></p><div class="photo-list">${ph.map((id, i) =>
+        `<a class="photo-item" href="/api/orders/${o.id}/photos/${id}" target="_blank" rel="noopener"><img src="/api/orders/${o.id}/photos/${id}" alt="Design photo ${i + 1}" loading="lazy"></a>`).join("")}</div>` : "";
       det.hidden = false;
     } else det.hidden = true;
     dialog.querySelector("[data-delete]").hidden = !order;
