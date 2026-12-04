@@ -50,6 +50,11 @@ const DEFAULT_SETTINGS = {
       { name: "Outside my area", charge: 200 },
     ],
   },
+  // Message templates: the baker's details used to fill them in, plus their
+  // edits to the built-in templates (by id) and templates they added.
+  messages: { bkashNumber: "", bkashMethod: "Send Money", reviewLink: "", lang: "en" },
+  templateEdits: {},
+  customTemplates: [],
   // Sample prices: members replace them with what they pay
   ingredients: [
     { name: "Flour", packSize: 1000, unit: "g", packPrice: 80 },
@@ -575,6 +580,7 @@ async function loadSettings(env, userId) {
     ...saved,
     form: { ...DEFAULT_SETTINGS.form, ...(saved.form || {}) },
     pricing: { ...DEFAULT_SETTINGS.pricing, ...(saved.pricing || {}) },
+    messages: { ...DEFAULT_SETTINGS.messages, ...(saved.messages || {}) },
     ingredients: Array.isArray(saved.ingredients) ? saved.ingredients : DEFAULT_SETTINGS.ingredients,
   };
 }
@@ -637,6 +643,19 @@ async function putSettings(request, env) {
     }
   }
   if ("ingredients" in data) s.ingredients = cleanIngredients(data.ingredients);
+  if (data.messages && typeof data.messages === "object") {
+    const m = data.messages;
+    if ("bkashNumber" in m) s.messages.bkashNumber = str(m.bkashNumber, 30);
+    if ("bkashMethod" in m) s.messages.bkashMethod = str(m.bkashMethod, 30);
+    if ("reviewLink" in m) {
+      const link = str(m.reviewLink, 300);
+      if (link && !/^https?:\/\/\S+$/i.test(link)) fail(400, "The review link should start with https://");
+      s.messages.reviewLink = link;
+    }
+    if ("lang" in m) s.messages.lang = m.lang === "bn" ? "bn" : "en";
+  }
+  if ("templateEdits" in data) s.templateEdits = cleanTemplateEdits(data.templateEdits);
+  if ("customTemplates" in data) s.customTemplates = cleanCustomTemplates(data.customTemplates);
   await env.DB.prepare("INSERT OR REPLACE INTO settings (user_id, data) VALUES (?, ?)").bind(user.id, JSON.stringify(s)).run();
   if ("name" in data && str(data.name, 80)) {
     await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(str(data.name, 80), user.id).run();
@@ -665,6 +684,40 @@ function cleanIngredients(list) {
     const packPrice = money(i.packPrice);
     if (packPrice === null) fail(400, `Please enter the pack price for ${name}.`);
     return { name, packSize, unit: str(i.unit, 10) || "g", packPrice };
+  });
+}
+
+// ------------------------------------------------------------------ message templates
+function templateText(t, label) {
+  const title = str(t && t.title, 80);
+  const text = typeof (t && t.body) === "string" ? t.body.replace(/\r\n/g, "\n").trim().slice(0, 3000) : "";
+  if (!title) fail(400, `Please give ${label} a name.`);
+  if (!text) fail(400, `${title} needs some text.`);
+  return { title, body: text };
+}
+
+function cleanTemplateEdits(edits) {
+  if (!edits || typeof edits !== "object" || Array.isArray(edits)) fail(400, "Invalid template changes.");
+  const out = {};
+  const keys = Object.keys(edits).slice(0, 100);
+  for (const id of keys) {
+    if (!/^[a-z0-9-]{1,40}$/.test(id)) fail(400, "Invalid template.");
+    out[id] = templateText(edits[id], "the template");
+  }
+  return out;
+}
+
+function cleanCustomTemplates(list) {
+  if (!Array.isArray(list)) fail(400, "Invalid templates.");
+  if (list.length > 50) fail(400, "You can add up to 50 of your own templates.");
+  const seen = new Set();
+  return list.map((t) => {
+    const id = str(t && t.id, 24);
+    if (!/^c-[a-z0-9]{4,20}$/.test(id) || seen.has(id)) fail(400, "Invalid template.");
+    seen.add(id);
+    const status = t.status === null || t.status === undefined || t.status === "" ? null : Number(t.status);
+    if (status !== null && !(Number.isInteger(status) && status >= 0 && status < STATUS_COUNT)) fail(400, "Invalid order status.");
+    return { id, lang: t.lang === "bn" ? "bn" : "en", status, ...templateText(t, "your template") };
   });
 }
 

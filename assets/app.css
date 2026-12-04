@@ -314,3 +314,28 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   .calc-peek__more { margin-left: auto; opacity: .8; font-size: var(--fs-xs); }
   .calc { padding-bottom: 72px; }
 }
+
+/* ---------------------------------------------------------------- message templates */
+.tpl-group { font-family: var(--font-display); font-size: 1.3rem; margin: 26px 0 12px; }
+.tpl-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.tpl-grid > .card + .card { margin-top: 0; }
+.tpl { display: flex; flex-direction: column; gap: 8px; }
+.tpl__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tpl__head h3 { font-size: 1.05rem; font-weight: 700; }
+.tpl__head .chip, .tpl__head .tag { flex-shrink: 0; margin-left: 0; }
+.tpl__meta { font-size: var(--fs-xs); color: var(--ink-2); min-height: 1em; }
+.tpl__meta code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+.tpl__body {
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); line-height: 1.5;
+  background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px 14px; max-height: 260px; overflow-y: auto;
+}
+.tpl__btns { display: flex; gap: 8px; margin-top: 4px; }
+.seg-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; padding: 3px; background: var(--surface); }
+.seg-toggle__btn { padding: 6px 16px; border-radius: 99px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink-2); }
+.seg-toggle__btn[aria-pressed="true"] { background: var(--cocoa); color: #fff; }
+.msg-text { min-height: 260px; font-size: var(--fs-sm); line-height: 1.5; }
+.hint--warn { color: #8A2B22; font-weight: 600; }
+.token-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.token { font-size: var(--fs-xs); padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); }
+.token:hover { border-color: var(--rose); color: var(--rose); }
+.tips { margin-top: 26px; }

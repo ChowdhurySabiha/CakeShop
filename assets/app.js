@@ -1,6 +1,6 @@
 /* =================================================================
    Crumbwise members' area (single page, hash routes)
-   #dashboard  #orders  #calendar  #pricing  #ingredients  #form  #settings  #billing
+   #dashboard  #orders  #calendar  #pricing  #ingredients  #messages  #form  #settings  #billing
    ================================================================= */
 (function () {
   "use strict";
@@ -100,7 +100,7 @@
   }
 
   // ---------------------------------------------------------------- router
-  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, form: renderFormSettings, settings: renderSettings, billing: renderBilling };
+  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, messages: renderMessages, form: renderFormSettings, settings: renderSettings, billing: renderBilling };
   const navFor = { ingredients: "pricing" };
 
   async function route() {
@@ -276,6 +276,7 @@
     } else det.hidden = true;
     dialog.querySelector("[data-delete]").hidden = !order;
     dialog.querySelector("[data-price-it]").hidden = !order;
+    dialog.querySelector("[data-msg]").hidden = !order;
     updateAdvanceHint();
     dialog.showModal();
     document.body.classList.add("dialog-open");
@@ -323,6 +324,13 @@
       toast("Order deleted");
       route();
     } catch (err) { dError.textContent = err.message; dError.hidden = false; }
+  });
+
+  dialog.querySelector("[data-msg]").addEventListener("click", () => {
+    if (!editing) return;
+    const order = editing;
+    dialog.close();
+    openMessage(order);
   });
 
   dialog.querySelector("[data-price-it]").addEventListener("click", () => {
@@ -804,6 +812,296 @@
       });
     });
   }
+
+  // ---------------------------------------------------------------- message templates
+  const BUILT_IN = window.CRUMBWISE_TEMPLATES || [];
+  const TOKENS = window.CRUMBWISE_TOKENS || [];
+  const LANG_NAME = { en: "English", bn: "বাংলা" };
+
+  // Built-in templates with the baker's edits applied, then their own.
+  function allTemplates() {
+    const edits = state.settings.templateEdits || {};
+    return BUILT_IN.map((t) => (edits[t.id] ? { ...t, ...edits[t.id], edited: true, builtIn: true } : { ...t, builtIn: true }))
+      .concat((state.settings.customTemplates || []).map((t) => ({ ...t, custom: true })));
+  }
+
+  const formLink = () => `${location.origin}/order/${state.user.slug}`;
+
+  function tokenValues(order, lang) {
+    const s = state.settings;
+    const m = s.messages || {};
+    const v = {
+      bakery: s.bakeryName,
+      formLink: formLink(),
+      noticeDays: String(s.form.noticeDays),
+      bkash: m.bkashNumber,
+      bkashMethod: m.bkashMethod,
+      reviewLink: m.reviewLink,
+    };
+    if (!order) return v;
+    const d = order.details || {};
+    const total = order.total;
+    const paid = order.advancePaid || 0;
+    const ask = total == null ? null : Math.ceil((total * s.advancePercent) / 100);
+    Object.assign(v, {
+      name: order.customer,
+      cake: order.cake,
+      orderNo: String(order.number),
+      time: order.deliveryTime,
+      message: d.message,
+      place: [d.delivery, d.address].filter(Boolean).join(": "),
+      date: order.deliveryDate
+        ? new Date(order.deliveryDate + "T00:00:00").toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { weekday: "long", day: "numeric", month: "long" })
+        : "",
+      total: total == null ? "" : money(total),
+      advance: ask == null ? "" : money(ask),
+      balanceAfterAdvance: ask == null ? "" : money(total - ask),
+      paid: paid ? money(paid) : "",
+      balance: total == null ? "" : money(Math.max(0, total - paid)),
+    });
+    return v;
+  }
+
+  // Swap {tokens} for values; anything unknown becomes a [blank] to fill in.
+  function fillTemplate(body, values, lang) {
+    return body.replace(/\{(\w+)\}/g, (all, key) => {
+      const tok = TOKENS.find((t) => t.token === key);
+      if (!tok) return all;
+      const val = values[key];
+      return val ? String(val) : tok[lang === "bn" ? "bn" : "en"];
+    });
+  }
+
+  // Bangladeshi mobile number -> WhatsApp link, or null if it doesn't look like one.
+  function whatsappLink(phone, text) {
+    let digits = String(phone || "").replace(/[^\d]/g, "");
+    if (/^01[3-9]\d{8}$/.test(digits)) digits = "88" + digits;
+    if (!/^8801[3-9]\d{8}$/.test(digits)) return null;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  }
+
+  const blanksLeft = (text) => (text.match(/\[[^\]\n]{1,60}\]/g) || []).length;
+
+  // ------------------------------------------------ messages page
+  function renderMessages() {
+    const list = allTemplates();
+    const m = state.settings.messages;
+    const lang = state.msgLang || m.lang || "en";
+    const statuses = state.settings.statuses;
+    const group = (title, items) => items.length ? `<h2 class="tpl-group">${esc(title)}</h2><div class="tpl-grid">${items.map(card).join("")}</div>` : "";
+    const card = (t) => {
+      const preview = fillTemplate(t.body, tokenValues(null, t.lang), t.lang);
+      return `<article class="card tpl" data-tpl="${esc(t.id)}">
+        <div class="tpl__head">
+          <h3>${esc(t.title)}</h3>
+          ${t.status !== null && t.status !== undefined ? `<span class="chip chip--${t.status}">${esc(statuses[t.status])}</span>` : `<span class="tag">Any time</span>`}
+        </div>
+        <p class="tpl__meta">${t.shortcut ? `Quick reply: <code>${esc(t.shortcut)}</code>` : ""}${t.edited ? ' <span class="tag">Edited</span>' : ""}${t.custom ? ' <span class="tag">Yours</span>' : ""}</p>
+        <div class="tpl__body">${esc(preview)}</div>
+        <div class="tpl__btns">
+          <button class="btn btn--primary btn--sm" type="button" data-copy-tpl>Copy</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-edit-tpl>Edit</button>
+        </div>
+      </article>`;
+    };
+    const shown = list.filter((t) => t.lang === lang);
+    const byStage = shown.filter((t) => t.status !== null && t.status !== undefined && !t.custom).sort((a, b) => a.status - b.status);
+    const other = shown.filter((t) => (t.status === null || t.status === undefined) && !t.custom);
+    const mine = shown.filter((t) => t.custom);
+
+    view.innerHTML = `
+      <div class="page-head">
+        <div><h1>Messages</h1><p>Ready-made replies for every step of an order. Open an order and click <strong>Message customer</strong> to get one filled in with that order's details.</p></div>
+        <button class="btn btn--primary" type="button" data-new-tpl>+ New template</button>
+      </div>
+      <form class="card" data-form novalidate>
+        <h2>Your details for messages</h2>
+        <p class="card__sub">Used to fill in your templates. Leave anything blank to fill it in yourself each time.</p>
+        <div class="alert alert--error" role="alert" data-err hidden></div>
+        <div class="form-row">
+          <div class="field"><label class="field__label" for="m-bkash">bKash number</label><input class="input" id="m-bkash" name="bkashNumber" maxlength="30" inputmode="tel" placeholder="01XXXXXXXXX" value="${esc(m.bkashNumber)}"></div>
+          <div class="field"><label class="field__label" for="m-method">bKash method</label><select class="select" id="m-method" name="bkashMethod">
+            ${["Send Money", "Payment"].concat(["Send Money", "Payment"].includes(m.bkashMethod) ? [] : [m.bkashMethod]).map((x) => `<option ${x === m.bkashMethod ? "selected" : ""}>${esc(x)}</option>`).join("")}
+          </select><span class="field__hint">“Payment” if you have a bKash merchant account.</span></div>
+          <div class="field"><label class="field__label" for="m-review">Review link (optional)</label><input class="input" id="m-review" name="reviewLink" maxlength="300" inputmode="url" placeholder="https://facebook.com/yourpage/reviews" value="${esc(m.reviewLink)}"></div>
+          <div class="field"><label class="field__label" for="m-lang">Language to suggest first</label><select class="select" id="m-lang" name="lang"><option value="en">English</option><option value="bn" ${m.lang === "bn" ? "selected" : ""}>বাংলা (Bangla)</option></select></div>
+        </div>
+        <button class="btn btn--primary" type="submit" style="margin-top:16px">Save details</button>
+      </form>
+      <div class="toolbar" style="margin-top:22px">
+        <div class="seg-toggle" role="group" aria-label="Language">
+          ${["en", "bn"].map((l) => `<button type="button" class="seg-toggle__btn" data-lang="${l}" aria-pressed="${l === lang}">${LANG_NAME[l]}</button>`).join("")}
+        </div>
+      </div>
+      ${group("For each step of an order", byStage)}
+      ${group("For trickier moments", other)}
+      ${group("Your own templates", mine)}
+      ${shown.length ? "" : `<p class="empty card">No templates in this language yet. Add one with <strong>New template</strong>.</p>`}
+      <section class="card tips">
+        <h2>Save them as quick replies</h2>
+        <ul class="plain-list">
+          <li><strong>WhatsApp Business:</strong> Settings → Business tools → Quick replies. Use the shortcut shown on each template, then type it in any chat.</li>
+          <li><strong>Facebook Page inbox (Meta Business Suite):</strong> Inbox → saved replies → create a reply.</li>
+          <li>Always check the date and amount before you send. A wrong date in a confirmation is the most common mix-up.</li>
+        </ul>
+      </section>`;
+
+    const form = view.querySelector("[data-form]");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      saveSettings(form, { messages: { bkashNumber: form.bkashNumber.value, bkashMethod: form.bkashMethod.value, reviewLink: form.reviewLink.value.trim(), lang: form.lang.value } });
+    });
+    view.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => { state.msgLang = b.dataset.lang; renderMessages(); }));
+    view.querySelector("[data-new-tpl]").addEventListener("click", () => openTemplate(null, lang));
+    view.querySelectorAll("[data-tpl]").forEach((el) => {
+      const t = list.find((x) => x.id === el.dataset.tpl);
+      el.querySelector("[data-copy-tpl]").addEventListener("click", () => copy(el.querySelector(".tpl__body").textContent));
+      el.querySelector("[data-edit-tpl]").addEventListener("click", () => openTemplate(t));
+    });
+  }
+
+  // ------------------------------------------------ template editor
+  const tplDialog = document.getElementById("tpl-dialog");
+  const tform = tplDialog.querySelector("form");
+  const tError = tplDialog.querySelector("[data-dialog-error]");
+  let tplEditing = null;
+
+  tplDialog.querySelector("[data-tokens]").innerHTML = TOKENS.map((t) =>
+    `<button type="button" class="token" data-token="${esc(t.token)}" title="${esc(t.label)}">${esc(t.label)}</button>`).join("");
+  tplDialog.querySelectorAll("[data-token]").forEach((b) => b.addEventListener("click", () => {
+    const ta = tform.body;
+    const ins = `{${b.dataset.token}}`;
+    const start = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, start) + ins + ta.value.slice(ta.selectionEnd ?? start);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = start + ins.length;
+  }));
+  tplDialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => tplDialog.close()));
+
+  function openTemplate(t, lang) {
+    tplEditing = t;
+    tError.hidden = true;
+    tplDialog.querySelector("#tpl-dialog-title").textContent = t ? "Edit template" : "New template";
+    tform.title.value = t ? t.title : "";
+    tform.body.value = t ? t.body : "Hi {name}! ";
+    tform.lang.value = t ? t.lang : lang || "en";
+    tform.status.innerHTML = `<option value="">Any time</option>` + state.settings.statuses.map((s, i) => `<option value="${i}">${esc(s)}</option>`).join("");
+    tform.status.value = t && t.status !== null && t.status !== undefined ? String(t.status) : "";
+    // Built-in templates keep their language and step; only the words change.
+    tform.lang.disabled = tform.status.disabled = Boolean(t && t.builtIn);
+    tplDialog.querySelector("[data-tpl-reset]").hidden = !(t && t.edited);
+    tplDialog.querySelector("[data-tpl-delete]").hidden = !(t && t.custom);
+    tplDialog.showModal();
+    tform.title.focus();
+  }
+
+  async function saveTemplates(patch, done) {
+    try {
+      const out = await api("/api/settings", "PUT", patch);
+      state.settings = out.settings;
+      tplDialog.close();
+      toast(done);
+      route();
+    } catch (err) { tError.textContent = err.message; tError.hidden = false; }
+  }
+
+  tform.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const t = tplEditing;
+    const fields = { title: tform.title.value.trim(), body: tform.body.value.trim() };
+    if (!fields.title || !fields.body) { tError.textContent = "Please give the template a name and some text."; tError.hidden = false; return; }
+    if (t && t.builtIn) {
+      saveTemplates({ templateEdits: { ...state.settings.templateEdits, [t.id]: fields } }, "Template saved");
+    } else {
+      const item = { ...fields, lang: tform.lang.value, status: tform.status.value === "" ? null : Number(tform.status.value) };
+      const list = (state.settings.customTemplates || []).slice();
+      if (t) list[list.findIndex((x) => x.id === t.id)] = { ...item, id: t.id };
+      else list.push({ ...item, id: "c-" + Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, "x").padEnd(6, "x") });
+      saveTemplates({ customTemplates: list }, "Template saved");
+    }
+  });
+  tplDialog.querySelector("[data-tpl-reset]").addEventListener("click", () => {
+    if (!tplEditing || !confirm("Go back to the original wording? Your changes to this template will be lost.")) return;
+    const edits = { ...state.settings.templateEdits };
+    delete edits[tplEditing.id];
+    saveTemplates({ templateEdits: edits }, "Template reset");
+  });
+  tplDialog.querySelector("[data-tpl-delete]").addEventListener("click", () => {
+    if (!tplEditing || !confirm(`Delete the template “${tplEditing.title}”?`)) return;
+    saveTemplates({ customTemplates: state.settings.customTemplates.filter((x) => x.id !== tplEditing.id) }, "Template deleted");
+  });
+
+  // ------------------------------------------------ message a customer about an order
+  const msgDialog = document.getElementById("msg-dialog");
+  const msgSelect = msgDialog.querySelector("[data-msg-template]");
+  const msgText = msgDialog.querySelector("[data-msg-text]");
+  const msgWa = msgDialog.querySelector("[data-msg-wa]");
+  const msgStatus = msgDialog.querySelector("[data-msg-status]");
+  let msgOrder = null;
+  msgDialog.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => msgDialog.close()));
+
+  function refreshMsgActions() {
+    const text = msgText.value;
+    const n = blanksLeft(text);
+    const hint = msgDialog.querySelector("[data-msg-hint]");
+    const t = allTemplates().find((x) => x.id === msgSelect.value);
+    const needsPaid = t && /\{paid\}/.test(t.body) && !msgOrder.advancePaid;
+    hint.textContent = (needsPaid ? "Record the advance on the order first (Advance paid), so the amount and balance are right. " : "") +
+      (n ? `Fill in the ${n} part${n === 1 ? "" : "s"} in [square brackets] before sending, or delete the lines you don't need.` : "Check the date and amounts, then send.");
+    hint.classList.toggle("hint--warn", n > 0 || needsPaid);
+    const wa = whatsappLink(msgOrder.phone, text);
+    msgWa.hidden = !wa;
+    if (wa) msgWa.href = wa;
+  }
+
+  function fillMsg() {
+    const t = allTemplates().find((x) => x.id === msgSelect.value);
+    if (!t) return;
+    msgText.value = fillTemplate(t.body, tokenValues(msgOrder, t.lang), t.lang);
+    const next = t.status;
+    const showStatus = next !== null && next !== undefined && next !== msgOrder.status;
+    msgStatus.hidden = !showStatus;
+    if (showStatus) { msgStatus.textContent = `Mark order as ${state.settings.statuses[next]}`; msgStatus.dataset.status = String(next); }
+    refreshMsgActions();
+  }
+
+  function openMessage(order) {
+    msgOrder = order;
+    const list = allTemplates();
+    const lang = state.settings.messages.lang || "en";
+    const statuses = state.settings.statuses;
+    const suggested = list.filter((t) => t.status === order.status);
+    const pick = suggested.find((t) => t.lang === lang) || suggested[0] || list.find((t) => t.lang === lang) || list[0];
+    const opt = (t) => `<option value="${esc(t.id)}">${esc(t.title)}${t.lang !== "en" ? ` (${LANG_NAME[t.lang]})` : ""}</option>`;
+    msgSelect.innerHTML =
+      (suggested.length ? `<optgroup label="Suggested for ${esc(statuses[order.status])}">${suggested.map(opt).join("")}</optgroup>` : "") +
+      ["en", "bn"].map((l) => {
+        const rest = list.filter((t) => t.lang === l && t.status !== order.status);
+        return rest.length ? `<optgroup label="${l === "en" ? "All templates" : "বাংলা"}">${rest.map(opt).join("")}</optgroup>` : "";
+      }).join("");
+    msgSelect.value = pick ? pick.id : "";
+    msgDialog.querySelector("[data-msg-who]").textContent =
+      `Order #${order.number} · ${order.customer}${order.phone ? ` · ${order.phone}` : ""}`;
+    fillMsg();
+    msgDialog.showModal();
+  }
+
+  msgSelect.addEventListener("change", fillMsg);
+  msgText.addEventListener("input", refreshMsgActions);
+  msgDialog.querySelector("[data-msg-copy]").addEventListener("click", () => copy(msgText.value));
+  msgStatus.addEventListener("click", async () => {
+    const status = Number(msgStatus.dataset.status);
+    msgStatus.disabled = true;
+    try {
+      const { order } = await api(`/api/orders/${msgOrder.id}`, "PUT", { ...msgOrder, status });
+      state.orders = state.orders.map((o) => (o.id === order.id ? order : o));
+      msgOrder = order;
+      msgStatus.hidden = true;
+      toast(`Order #${order.number} is now ${state.settings.statuses[status]}`);
+      route();
+    } catch (err) { toast(err.message); }
+    msgStatus.disabled = false;
+  });
 
   // ---------------------------------------------------------------- order form settings
   function renderFormSettings() {

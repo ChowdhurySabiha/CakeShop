@@ -30,6 +30,7 @@
       <a href="#orders">Orders</a>
       <a href="#calendar">Calendar</a>
       <a href="#pricing">Pricing</a>
+      <a href="#messages">Messages</a>
       <a href="#form">Order form</a>
       <a href="#settings">Settings</a>
       <a href="#billing">Subscription</a>
@@ -77,6 +78,7 @@
       <div class="app-dialog__foot">
         <button class="btn btn--ghost btn--sm" type="button" data-delete hidden>Delete</button>
         <button class="btn btn--ghost btn--sm" type="button" data-price-it hidden>Price this cake</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-msg hidden>Message customer</button>
         <span class="spacer"></span>
         <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
         <button class="btn btn--primary btn--sm" type="submit">Save order</button>
@@ -84,7 +86,61 @@
     </form>
   </dialog>
 
+  <!-- Message a customer about an order -->
+  <dialog class="app-dialog" id="msg-dialog" aria-labelledby="msg-dialog-title">
+    <form method="dialog" novalidate>
+      <div class="app-dialog__head">
+        <h2 id="msg-dialog-title">Message customer</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="app-dialog__body">
+        <p class="card__sub" data-msg-who></p>
+        <div class="field"><label class="field__label" for="m-template">Template</label><select class="select" id="m-template" data-msg-template></select></div>
+        <div class="field"><label class="field__label" for="m-text">Message</label><textarea class="textarea msg-text" id="m-text" data-msg-text></textarea>
+          <span class="field__hint" data-msg-hint></span></div>
+      </div>
+      <div class="app-dialog__foot">
+        <button class="btn btn--ghost btn--sm" type="button" data-msg-status hidden></button>
+        <span class="spacer"></span>
+        <a class="btn btn--ghost btn--sm" data-msg-wa target="_blank" rel="noopener" hidden>Open in WhatsApp</a>
+        <button class="btn btn--primary btn--sm" type="button" data-msg-copy>Copy message</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add / edit a template -->
+  <dialog class="app-dialog" id="tpl-dialog" aria-labelledby="tpl-dialog-title">
+    <form method="dialog" novalidate>
+      <div class="app-dialog__head">
+        <h2 id="tpl-dialog-title">Edit template</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="app-dialog__body">
+        <div class="alert alert--error" role="alert" data-dialog-error hidden></div>
+        <div class="field"><label class="field__label" for="t-title">Name</label><input class="input" id="t-title" name="title" maxlength="80" required></div>
+        <div class="form-row">
+          <div class="field"><label class="field__label" for="t-lang">Language</label><select class="select" id="t-lang" name="lang"><option value="en">English</option><option value="bn">বাংলা (Bangla)</option></select></div>
+          <div class="field"><label class="field__label" for="t-status">Suggest it when the order is</label><select class="select" id="t-status" name="status"></select></div>
+        </div>
+        <div class="field"><label class="field__label" for="t-body">Message</label><textarea class="textarea msg-text" id="t-body" name="body" maxlength="3000"></textarea></div>
+        <div>
+          <p class="field__label">Fill-ins: tap one to add it where your cursor is</p>
+          <div class="token-list" data-tokens></div>
+          <p class="field__hint">Fill-ins are replaced with the order's details. Anything in [square brackets] is left for you to fill in before sending.</p>
+        </div>
+      </div>
+      <div class="app-dialog__foot">
+        <button class="btn btn--ghost btn--sm" type="button" data-tpl-reset hidden>Reset to original</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-tpl-delete hidden>Delete</button>
+        <span class="spacer"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
+        <button class="btn btn--primary btn--sm" type="submit">Save template</button>
+      </div>
+    </form>
+  </dialog>
+
   <div class="app-toast" role="status" aria-live="polite" data-toast hidden></div>
+  <script src="/assets/message-templates.js"></script>
   <script src="/assets/app.js"></script>
 </body>
 </html>
