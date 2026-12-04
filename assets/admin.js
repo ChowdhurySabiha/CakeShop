@@ -467,10 +467,7 @@
   }
 
   // ---------------------------------------------------------------- start
-  document.querySelector("[data-logout]").addEventListener("click", async () => {
-    await fetch("/api/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", credentials: "same-origin" });
-    location.href = "/login";
-  });
+  document.querySelector("[data-logout]").addEventListener("click", () => window.crumbwiseLogout()); // logs out every open tab
 
   (async () => {
     const res = await fetch("/api/me", { credentials: "same-origin" });
