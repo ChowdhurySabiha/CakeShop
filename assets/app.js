@@ -145,6 +145,7 @@
   const navFor = { ingredients: "pricing" };
 
   async function route() {
+    if (!state.user) return; // logged out or session ended; the page is already redirecting
     const active = state.user.billing.active;
     document.querySelector("[data-nav]").hidden = !active;
     renderBanner();
@@ -776,7 +777,7 @@
             <div class="field"><label class="field__label" for="r-rate">Your hourly rate (৳)</label><input class="input" id="r-rate" name="hourlyRate" type="number" min="0" step="1" value="${esc(p.hourlyRate)}"><span class="field__hint">What you pay yourself per hour of work.</span></div>
             <div class="field"><label class="field__label" for="r-over">Overhead per cake (৳)</label><input class="input" id="r-over" name="overhead" type="number" min="0" step="1" value="${esc(p.overhead)}"><span class="field__hint">Gas, electricity, foil, cake board, box.</span></div>
             <div class="field"><label class="field__label" for="r-markup">Markup (%)</label><input class="input" id="r-markup" name="markupPercent" type="number" min="0" max="500" step="1" value="${esc(p.markupPercent)}"><span class="field__hint">Profit added on top of all your costs.</span></div>
-            <div class="field"><label class="field__label" for="r-round">Round prices up to the nearest (৳)</label><input class="input" id="r-round" name="roundTo" type="number" min="1" max="1000" step="1" value="${esc(p.roundTo)}"><span class="field__hint">So quotes come out as tidy numbers.</span></div>
+            <div class="field"><label class="field__label" for="r-round">Round prices up to (৳)</label><input class="input" id="r-round" name="roundTo" type="number" min="1" max="1000" step="1" value="${esc(p.roundTo)}"><span class="field__hint">Quotes round up to the nearest step, so they come out as tidy numbers.</span></div>
           </div>
           <p class="field__hint" style="margin-top:10px">The advance (${esc(s.advancePercent)}%) comes from <a class="text-link" href="#settings">Settings</a>.</p>
           <h2 style="margin-top:24px">Delivery charges</h2>
