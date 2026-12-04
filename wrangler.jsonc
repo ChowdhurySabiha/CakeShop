@@ -1,7 +1,7 @@
 // Cloudflare Workers config: the website plus the members' area API.
 // "name" must match the Worker's name in the Cloudflare dashboard.
 {
-  "name": "purple-wood-5303",
+  "name": "app",
   "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": {
