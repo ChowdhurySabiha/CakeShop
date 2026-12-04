@@ -55,6 +55,9 @@ const DEFAULT_SETTINGS = {
   messages: { bkashNumber: "", bkashMethod: "Send Money", reviewLink: "", lang: "en" },
   templateEdits: {},
   customTemplates: [],
+  // Setup guide: steps the baker ticked off themselves, and whether they hid
+  // the "Getting started" card on the dashboard.
+  guide: { done: [], hidden: false },
   // Sample prices: members replace them with what they pay
   ingredients: [
     { name: "Flour", packSize: 1000, unit: "g", packPrice: 80 },
@@ -581,6 +584,7 @@ async function loadSettings(env, userId) {
     form: { ...DEFAULT_SETTINGS.form, ...(saved.form || {}) },
     pricing: { ...DEFAULT_SETTINGS.pricing, ...(saved.pricing || {}) },
     messages: { ...DEFAULT_SETTINGS.messages, ...(saved.messages || {}) },
+    guide: { ...DEFAULT_SETTINGS.guide, ...(saved.guide || {}) },
     ingredients: Array.isArray(saved.ingredients) ? saved.ingredients : DEFAULT_SETTINGS.ingredients,
   };
 }
@@ -656,6 +660,14 @@ async function putSettings(request, env) {
   }
   if ("templateEdits" in data) s.templateEdits = cleanTemplateEdits(data.templateEdits);
   if ("customTemplates" in data) s.customTemplates = cleanCustomTemplates(data.customTemplates);
+  if (data.guide && typeof data.guide === "object") {
+    const g = data.guide;
+    if ("done" in g) {
+      if (!Array.isArray(g.done)) fail(400, "Invalid guide steps.");
+      s.guide.done = [...new Set(g.done.filter((id) => typeof id === "string" && /^[a-z-]{1,30}$/.test(id)))].slice(0, 30);
+    }
+    if ("hidden" in g) s.guide.hidden = g.hidden === true;
+  }
   await env.DB.prepare("INSERT OR REPLACE INTO settings (user_id, data) VALUES (?, ?)").bind(user.id, JSON.stringify(s)).run();
   if ("name" in data && str(data.name, 80)) {
     await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(str(data.name, 80), user.id).run();

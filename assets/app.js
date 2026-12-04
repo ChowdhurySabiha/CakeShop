@@ -1,6 +1,6 @@
 /* =================================================================
    Crumbwise members' area (single page, hash routes)
-   #dashboard  #orders  #calendar  #pricing  #ingredients  #messages  #form  #settings  #billing
+   #dashboard  #orders  #calendar  #pricing  #ingredients  #messages  #form  #settings  #billing  #guide
    ================================================================= */
 (function () {
   "use strict";
@@ -56,6 +56,7 @@
     toast("Copied");
   }
 
+  const SUPPORT_EMAIL = "crumbwise.business@gmail.com";
   const lines = (text) => String(text || "").split("\n").map((s) => s.trim()).filter(Boolean);
 
   // ---------------------------------------------------------------- order maths
@@ -100,7 +101,7 @@
   }
 
   // ---------------------------------------------------------------- router
-  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, messages: renderMessages, form: renderFormSettings, settings: renderSettings, billing: renderBilling };
+  const routes = { dashboard: renderDashboard, orders: renderOrders, calendar: renderCalendar, pricing: renderPricing, ingredients: renderIngredients, messages: renderMessages, form: renderFormSettings, settings: renderSettings, billing: renderBilling, guide: renderGuide };
   const navFor = { ingredients: "pricing" };
 
   async function route() {
@@ -144,6 +145,7 @@
         <button class="btn btn--primary" type="button" data-new>+ New order</button>
       </div>
       ${newFromForm ? `<div class="alert alert--info"><strong>${newFromForm} new request${newFromForm === 1 ? "" : "s"}</strong> from your order form ${newFromForm === 1 ? "is" : "are"} waiting for a quote. <a href="#orders" data-filter-enquiry>See them</a></div>` : ""}
+      <div data-guide-slot></div>
       ${late.length ? `<div class="alert alert--error"><strong>${late.length} order${late.length === 1 ? "" : "s"}</strong> past the delivery date ${late.length === 1 ? "isn't" : "aren't"} marked ${esc(statusName(5))}. <a href="#orders" data-filter-late>Check them</a></div>` : ""}
       <div class="kpis">${kpis.map(([l, v]) => `<div class="kpi"><div class="kpi__label">${esc(l)}</div><div class="kpi__value">${esc(v)}</div></div>`).join("")}</div>
       <div class="grid-2">
@@ -162,6 +164,7 @@
         </section>
       </div>`;
     view.querySelector("[data-new]").addEventListener("click", () => openOrder());
+    renderGuideCard(view.querySelector("[data-guide-slot]"));
     const fe = view.querySelector("[data-filter-enquiry]");
     if (fe) fe.addEventListener("click", () => { state.filter = "0"; });
     const fl = view.querySelector("[data-filter-late]");
@@ -1102,6 +1105,194 @@
     } catch (err) { toast(err.message); }
     msgStatus.disabled = false;
   });
+
+  // ---------------------------------------------------------------- setup guide
+  // Steps tick themselves off when we can tell from the baker's data;
+  // the rest they tick off themselves (saved in settings.guide.done).
+  const GUIDE_STEPS = [
+    { id: "account", title: "Create your account", text: "Done. Welcome to Crumbwise!", auto: () => true },
+    { id: "bakery", title: "Check your bakery details", href: "#settings", cta: "Open Settings",
+      text: "Check your bakery name, the advance you ask for to confirm an order, and the most orders you can take in a day. You can also rename the order steps to the words you use." },
+    { id: "ingredients", title: "Put in what you pay for ingredients", href: "#ingredients", cta: "Open ingredient prices",
+      text: "The calculator starts with sample prices. Change them to what you actually pay, and set your hourly rate, monthly running costs and markup." },
+    { id: "price", title: "Price a cake you make often", href: "#pricing", cta: "Open the calculator",
+      text: "Add the ingredients and amounts for one cake, check the suggested price, and press Save cake so you can reuse it next time.",
+      auto: () => (state.recipes || []).length > 0 },
+    { id: "form", title: "Set up your order form and share the link", href: "#form", cta: "Open your order form",
+      text: "Choose your sizes, flavours and delivery options, then put the link in your Facebook page, Instagram bio and WhatsApp Business greeting." },
+    { id: "bkash", title: "Add your bKash number to your messages", href: "#messages", cta: "Open Messages",
+      text: "Your number, payment method and review link are then filled into your quotes and thank-you messages.",
+      auto: () => !!state.settings.messages.bkashNumber },
+    { id: "order", title: "Add your first order", new: true, cta: "+ New order",
+      text: "Add an order you already have, or wait for the first request from your order form.",
+      auto: () => state.orders.length > 0 },
+    { id: "message", title: "Send your first message to a customer", href: "#orders", cta: "Open Orders",
+      text: "Open an order and press Message customer. Check the details, then copy the message or open it in WhatsApp." },
+    { id: "phone", title: "Put Crumbwise on your phone's home screen", phone: true, cta: "Show me how",
+      text: "Then it opens like an app, straight to your orders." },
+  ];
+
+  function guideSteps() {
+    const done = new Set(state.settings.guide.done);
+    return GUIDE_STEPS.map((s) => {
+      const auto = s.auto ? s.auto() : false;
+      return { ...s, isAuto: auto, done: auto || done.has(s.id) };
+    });
+  }
+
+  async function saveGuide(guide) {
+    const out = await api("/api/settings", "PUT", { guide: { ...state.settings.guide, ...guide } });
+    state.settings = out.settings;
+  }
+
+  const tplName = (id) => (allTemplates().find((t) => t.id === id) || {}).title || id;
+
+  // "Getting started" card on the dashboard, until every step is done or it's hidden.
+  async function renderGuideCard(slot) {
+    if (state.settings.guide.hidden) return;
+    try { await loadRecipes(); } catch (_) { /* recipes only tick one step */ }
+    const steps = guideSteps();
+    const n = steps.filter((s) => s.done).length;
+    if (n === steps.length || !slot.isConnected) return;
+    const next = steps.find((s) => !s.done);
+    slot.innerHTML = `
+      <section class="card guide-card">
+        <div class="guide-card__top">
+          <div>
+            <h2>Getting started</h2>
+            <p class="card__sub">${n} of ${steps.length} steps done. Next: <strong>${esc(next.title)}</strong></p>
+          </div>
+          <div class="guide-card__btns">
+            <a class="btn btn--primary btn--sm" href="#guide">Open the setup guide</a>
+            <button class="btn btn--ghost btn--sm" type="button" data-hide-guide>Hide</button>
+          </div>
+        </div>
+        <div class="progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${n}"><span style="width:${Math.round((n / steps.length) * 100)}%"></span></div>
+      </section>`;
+    slot.querySelector("[data-hide-guide]").addEventListener("click", async () => {
+      try { await saveGuide({ hidden: true }); slot.innerHTML = ""; toast("Hidden. You can find the guide under Guide in the menu."); }
+      catch (e) { toast(e.message); }
+    });
+  }
+
+  async function renderGuide() {
+    try { await loadRecipes(); } catch (_) { /* recipes only tick one step */ }
+    if (location.hash !== "#guide") return;
+    const steps = guideSteps();
+    const n = steps.filter((s) => s.done).length;
+    const st = (i) => `<strong>${esc(statusName(i))}</strong>`;
+    const tp = (id) => `<strong>${esc(tplName(id))}</strong>`;
+    const tool = (title, body) => `<details class="guide-tool"><summary>${title}</summary><div class="guide-tool__body">${body}</div></details>`;
+
+    view.innerHTML = `
+      <div class="page-head"><div><h1>Setup guide</h1><p>Everything you need to get your bakery running on Crumbwise, one step at a time. No technical knowledge needed.</p></div></div>
+
+      <section class="card">
+        <h2>1. Set up your bakery</h2>
+        <p class="card__sub">${n} of ${steps.length} done. Steps tick themselves off where we can tell; tick the others yourself.</p>
+        <div class="progress" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${n}"><span style="width:${Math.round((n / steps.length) * 100)}%"></span></div>
+        <ol class="guide-steps">
+          ${steps.map((s) => `
+            <li class="guide-step ${s.done ? "is-done" : ""}" data-step="${s.id}">
+              <span class="guide-step__mark" aria-hidden="true"></span>
+              <div class="guide-step__main">
+                <h3>${esc(s.title)}<span class="visually-hidden">${s.done ? " (done)" : ""}</span></h3>
+                <p>${esc(s.text)}</p>
+                <div class="guide-step__btns">
+                  ${s.id === "account" ? "" : s.href ? `<a class="btn btn--ghost btn--sm" href="${s.href}">${esc(s.cta)}</a>`
+                    : `<button class="btn btn--ghost btn--sm" type="button" data-step-go="${s.id}">${esc(s.cta)}</button>`}
+                  ${s.isAuto ? "" : `<button class="btn btn--ghost btn--sm guide-step__tick" type="button" data-step-toggle="${s.id}">${s.done ? "Not done yet" : "Mark as done"}</button>`}
+                </div>
+              </div>
+            </li>`).join("")}
+        </ol>
+        ${state.settings.guide.hidden ? `<p class="field__hint">The Getting started card is hidden from your dashboard. <button class="link-btn" type="button" data-show-card>Show it again</button></p>` : ""}
+      </section>
+
+      <section class="card">
+        <h2>2. One order, start to finish</h2>
+        <p class="card__sub">This is how a typical order moves through Crumbwise. Your customers never need an account.</p>
+        <ol class="guide-flow">
+          <li><h3>A customer asks about a cake</h3><p>When someone messages you on Facebook, Instagram or WhatsApp, reply with the ${tp("en-hello")} message from <a href="#messages">Messages</a>. It includes the link to your order form, so they can send you every detail at once.</p></li>
+          <li><h3>Their request lands in your Orders</h3><p>It shows as ${st(0)} with a <span class="tag">Form</span> tag, and your Dashboard tells you it's waiting. If a customer would rather tell you in the chat, press <strong>+ New order</strong> and type it in yourself.</p></li>
+          <li><h3>Work out the price</h3><p>Open the order and press <strong>Price this cake</strong>. Load a saved cake or add the ingredients, then press <strong>Use this price for order</strong>. The total is put on the order for you.</p></li>
+          <li><h3>Send the quote</h3><p>Press <strong>Message customer</strong>. The ${tp("en-quote")} message already has the price, the advance and your bKash number. Fill in anything in [square brackets], then copy it or open it in WhatsApp. Move the order to ${st(1)}.</p></li>
+          <li><h3>The advance arrives: confirm the order</h3><p>Open the order, type the amount in <strong>Advance paid</strong> and save. Then send the ${tp("en-booked")} message and press <strong>Mark order as ${esc(statusName(2))}</strong>. The day is now booked on your <a href="#calendar">Calendar</a>.</p></li>
+          <li><h3>Bake and deliver</h3><p>A day or two before, send the ${tp("en-remind")}. Move the order to ${st(3)}, then ${st(4)}, and send ${tp("en-ready")} or ${tp("en-onway")}.</p></li>
+          <li><h3>Collect the balance and say thank you</h3><p>When you're paid in full, change <strong>Advance paid</strong> to the full amount so the balance shows ৳0. Mark the order ${st(5)} and send ${tp("en-thanks")} with your review link.</p></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>3. How to use each tool</h2>
+        ${tool("Dashboard", `<p>Your day at a glance: orders due today and this week, orders waiting for an advance, and the balance still to collect.</p>
+          <ul><li>A blue note means new requests from your order form are waiting.</li><li>A red note means an order's delivery date has passed but it isn't marked ${st(5)}. Usually you just forgot to update it.</li></ul>`)}
+        ${tool("Orders", `<ul><li>Press <strong>+ New order</strong> to add one, or click any order to change it.</li>
+          <li>Search by name, phone or cake. Use the list on the right to see open orders, a single step, late orders or everything.</li>
+          <li><strong>Balance</strong> is the total minus what's been paid. It turns red once the cake is ready and still unpaid.</li>
+          <li>Each order has buttons to <strong>Price this cake</strong> and <strong>Message customer</strong>.</li></ul>`)}
+        ${tool("Calendar", `<ul><li>Shows confirmed orders on their delivery day. ${st(0)} and ${st(1)} orders don't book a day yet.</li>
+          <li>A day turns red when it reaches the most orders you can take (set in <a href="#settings">Settings</a>). Check it before you promise a date.</li></ul>`)}
+        ${tool("Pricing calculator", `<ul><li>First set your <a href="#ingredients">ingredient prices and rates</a>: what you pay per pack, your hourly rate, monthly running costs (gas, electricity, packaging) and markup.</li>
+          <li>For each cake, add ingredients and amounts, decorations, and the hours it takes. The calculator shows your cost, a suggested price, what you'll earn and what that works out to per hour.</li>
+          <li>Save cakes you make often. Next time, load one, change the size or design, and you have a price in a minute.</li>
+          <li>When prices go up, update them once in ingredient prices and every saved cake uses the new prices.</li></ul>`)}
+        ${tool("Messages", `<ul><li>Ready replies for each step of an order and for trickier moments, in English and Bangla.</li>
+          <li>Add your bKash number and review link once at the top of <a href="#messages">Messages</a>.</li>
+          <li>From an order, <strong>Message customer</strong> fills in the name, cake, date, price, advance and balance. On a phone, <strong>Open in WhatsApp</strong> opens the chat with the message ready to send.</li>
+          <li>Press <strong>Edit</strong> on any template to make it sound like you, or <strong>New template</strong> to write your own.</li></ul>`)}
+        ${tool("Order form", `<ul><li>Your own page where customers fill in the size, flavour, finish, date, delivery and message on the cake.</li>
+          <li>Every request appears in Orders as ${st(0)}. You still decide the price and whether to take the order.</li>
+          <li>Fully booked? Untick <strong>Accept orders through the form</strong> to pause it.</li></ul>`)}
+        ${tool("Subscription", `<p>Your first month is free. After that it's ${esc(money(state.user.billing.priceBdt))} a month. If a payment is missed, your account pauses: your orders and settings are kept, and everything comes back when you pay. See <a href="#billing">Subscription</a>.</p>`)}
+      </section>
+
+      <section class="card">
+        <h2>4. Make it fit your bakery</h2>
+        <ul class="guide-list">
+          <li><strong>Rename the order steps</strong> in <a href="#settings">Settings</a>, for example “Baking” to “In the oven”.</li>
+          <li><strong>Change your channels and occasions</strong> in Settings to the ones your customers use. Occasions also appear on your order form.</li>
+          <li><strong>Set your advance</strong> (for example 50%) and <strong>the most orders a day</strong> you can manage.</li>
+          <li><strong>Edit your order form</strong>: the welcome message, sizes, flavours, finishes, delivery options and how many days' notice you need.</li>
+          <li><strong>Make the messages sound like you.</strong> Edit any template, or choose Bangla as the language to suggest first.</li>
+          <li><strong>Set your delivery charges</strong> in ingredient prices and rates, so the calculator adds them to the quote.</li>
+        </ul>
+      </section>
+
+      <section class="card" id="guide-phone">
+        <h2>5. Put Crumbwise on your phone</h2>
+        <p class="card__sub">Crumbwise works in your phone's web browser. Add it to your home screen and it opens like an app.</p>
+        <div class="grid-2">
+          <div><h3 class="guide-h3">Android (Chrome)</h3><ol class="guide-list guide-list--num"><li>Open this page in Chrome and log in.</li><li>Tap the <strong>⋮</strong> menu at the top right.</li><li>Tap <strong>Add to Home screen</strong>, then <strong>Add</strong>.</li></ol></div>
+          <div><h3 class="guide-h3">iPhone (Safari)</h3><ol class="guide-list guide-list--num"><li>Open this page in Safari and log in.</li><li>Tap the <strong>Share</strong> button (the square with an arrow).</li><li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol></div>
+        </div>
+        <p class="field__hint" style="margin-top:12px">You stay logged in for up to 30 days on each device. You can use Crumbwise on your phone and computer at the same time.</p>
+      </section>
+
+      <section class="card">
+        <h2>Need help?</h2>
+        <p class="card__sub" style="margin-bottom:0">Email us at <a class="text-link" href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a> and tell us what you were trying to do.</p>
+      </section>`;
+
+    view.querySelectorAll("[data-step-toggle]").forEach((b) => b.addEventListener("click", async () => {
+      const id = b.dataset.stepToggle;
+      const done = new Set(state.settings.guide.done);
+      if (done.has(id)) done.delete(id); else done.add(id);
+      b.disabled = true;
+      try { await saveGuide({ done: [...done] }); renderGuide(); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    }));
+    view.querySelectorAll("[data-step-go]").forEach((b) => b.addEventListener("click", () => {
+      const s = GUIDE_STEPS.find((x) => x.id === b.dataset.stepGo);
+      if (s.new) openOrder();
+      if (s.phone) view.querySelector("#guide-phone").scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    const show = view.querySelector("[data-show-card]");
+    if (show) show.addEventListener("click", async () => {
+      try { await saveGuide({ hidden: false }); toast("The Getting started card is back on your dashboard."); renderGuide(); }
+      catch (e) { toast(e.message); }
+    });
+  }
 
   // ---------------------------------------------------------------- order form settings
   function renderFormSettings() {
