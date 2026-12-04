@@ -77,6 +77,10 @@
       try {
         const info = await api("/api/signup/check?token=" + encodeURIComponent(token || ""));
         document.querySelector("[data-email]").textContent = info.email;
+        if (info.trialUsed) {
+          document.querySelector("[data-trial-msg]").textContent =
+            `This email has already had its free month, so your subscription starts when you pay (৳${Number(info.priceBdt).toLocaleString("en-US")} a month).`;
+        }
         step("form");
       } catch (err) {
         document.querySelector("[data-bad-msg]").textContent = err.message;

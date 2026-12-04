@@ -25,7 +25,10 @@ their account, and then use the tools online:
   thank-you, how to use each tool, ways to customise, and adding Crumbwise to a phone's home
   screen. A "Getting started" card on the dashboard shows progress until it's done or hidden.
 
-First month free (no payment details needed), then ৳650/month. When a payment is due, the
+First month free (no payment details needed), then ৳650/month. The free month is once per
+email: sign-up and account deletion record a SHA-256 fingerprint of the email in `used_trials`
+(never the email itself), and a new account with a fingerprint already there starts with its
+free month used, so it opens on the Subscription page. When a payment is due, the
 account pauses: the member can log in but only sees the Subscription page, their order form
 stops accepting requests, and their data is kept.
 
