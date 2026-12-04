@@ -14,6 +14,10 @@ their account, and then use the tools online:
   and Bangla (`assets/message-templates.js`). From an order, "Message customer" fills in the
   customer's name, cake, date, price, advance, balance and the baker's bKash details, then copies
   it or opens WhatsApp. Bakers can edit the built-in templates (and reset them) or write their own.
+- **Setup Guide** (`#guide`): a checklist that ticks itself off where it can (saved cake, bKash
+  number, first order) with the rest ticked by hand, a walkthrough of one order from enquiry to
+  thank-you, how to use each tool, ways to customise, and adding Crumbwise to a phone's home
+  screen. A "Getting started" card on the dashboard shows progress until it's done or hidden.
 
 First month free (no payment details needed), then ৳650/month. When a payment is due, the
 account pauses: the member can log in but only sees the Subscription page, their order form
