@@ -1575,8 +1575,10 @@
     const b = state.user.billing;
     view.innerHTML = `
       <div class="lock"><div class="card">
-        <h1>Your subscription is due</h1>
-        <p>${b.paidUntil ? "Your last payment covered you until" : "Your free month ended on"} <strong>${esc(fmtStamp(b.accessUntil))}</strong>. Renew to get back to your orders. Everything you've saved is kept safe.</p>
+        <h1>${b.noFreeMonth && !b.paidUntil ? "Start your subscription" : "Your subscription is due"}</h1>
+        ${b.noFreeMonth && !b.paidUntil
+          ? `<p>This email address has already had its free month, so your subscription starts when you pay. Once your payment is in, your orders, calendar and tools open.</p>`
+          : `<p>${b.paidUntil ? "Your last payment covered you until" : "Your free month ended on"} <strong>${esc(fmtStamp(b.accessUntil))}</strong>. Renew to get back to your orders. Everything you've saved is kept safe.</p>`}
         <div class="price-big">${esc(money(b.priceBdt))}</div>
         <p style="margin-bottom:6px">per month</p>
         <div data-pay-block><p class="loading">Loading…</p></div>

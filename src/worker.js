@@ -298,6 +298,7 @@ function billing(user, env) {
     state,
     active,
     trialEndsAt: user.trial_ends_at,
+    noFreeMonth: user.trial_ends_at <= user.created_at, // this email had its free month before
     paidUntil: user.paid_until,
     accessUntil,
     graceUntil,
@@ -468,9 +469,19 @@ async function subscribe(request, env, url) {
   return json({ ok: true, devLink });
 }
 
+// One free month per email address, even after the account is deleted.
+// used_trials keeps a one-way fingerprint of the email, not the email itself.
+const trialKey = (email) => sha256("crumbwise-free-month:" + String(email).trim().toLowerCase());
+async function trialUsed(env, email) {
+  return Boolean(await env.DB.prepare("SELECT 1 FROM used_trials WHERE email_hash = ?").bind(await trialKey(email)).first());
+}
+async function markTrialUsed(env, email, now) {
+  return env.DB.prepare("INSERT OR IGNORE INTO used_trials (email_hash, created_at) VALUES (?, ?)").bind(await trialKey(email), now);
+}
+
 async function signupCheck(request, env, url) {
   const row = await useToken(env, url.searchParams.get("token"), "signup");
-  return json({ email: row.email, trialDays: trialDays(env), priceBdt: price(env) });
+  return json({ email: row.email, trialDays: trialDays(env), priceBdt: price(env), trialUsed: await trialUsed(env, row.email) });
 }
 
 function slugify(text) {
@@ -490,6 +501,9 @@ async function signup(request, env) {
     fail(400, "An account already exists for this email. Please log in.");
   }
   const now = Date.now();
+  // An email that already had a free month starts with it used up: they go
+  // straight to the Subscription page to pay.
+  const trialEndsAt = (await trialUsed(env, row.email)) ? now : now + trialDays(env) * DAY;
   const settings = { ...DEFAULT_SETTINGS, bakeryName, form: { ...DEFAULT_SETTINGS.form } };
   const passwordHash = await hashPassword(data.password);
   let user;
@@ -497,7 +511,7 @@ async function signup(request, env) {
     try {
       user = await env.DB.prepare(
         "INSERT INTO users (email, name, password_hash, slug, trial_ends_at, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *"
-      ).bind(row.email, name, passwordHash, slugify(bakeryName), now + trialDays(env) * DAY, now, now).first();
+      ).bind(row.email, name, passwordHash, slugify(bakeryName), trialEndsAt, now, now).first();
     } catch (err) {
       if (!String(err).includes("UNIQUE") || String(err).includes("email")) throw err;
     }
@@ -505,6 +519,7 @@ async function signup(request, env) {
   await env.DB.batch([
     env.DB.prepare("UPDATE tokens SET used_at = ? WHERE token_hash = ?").bind(now, row.token_hash),
     env.DB.prepare("INSERT INTO settings (user_id, data) VALUES (?, ?)").bind(user.id, JSON.stringify(settings)),
+    await markTrialUsed(env, row.email, now),
   ]);
   const cookie = await startSession(env, user.id);
   return json({ user: publicUser(user, env) }, 200, { "Set-Cookie": cookie });
@@ -566,7 +581,10 @@ async function deleteAccount(request, env) {
   if (typeof data.password !== "string" || !(await verifyPassword(data.password, user.password_hash))) {
     fail(401, "That password isn't right.");
   }
-  await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id).run(); // cascades to all their data
+  await env.DB.batch([
+    await markTrialUsed(env, user.email, Date.now()), // accounts made before used_trials existed
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id), // cascades to all their data
+  ]);
   return json({ ok: true }, 200, { "Set-Cookie": sessionCookie("", 0) });
 }
 
