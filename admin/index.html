@@ -29,6 +29,7 @@
       <a href="#dashboard">Dashboard</a>
       <a href="#members">Members</a>
       <a href="#payments">Payments</a>
+      <a href="#settings">Settings</a>
     </nav>
   </header>
 
@@ -64,6 +65,41 @@
         <span class="spacer"></span>
         <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
         <button class="btn btn--primary btn--sm" type="submit">Record payment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirm or reject a bKash payment -->
+  <dialog class="app-dialog" id="claim-dialog" aria-labelledby="claim-dialog-title">
+    <form method="dialog" novalidate>
+      <div class="app-dialog__head">
+        <h2 id="claim-dialog-title">Confirm bKash payment</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close">&times;</button>
+      </div>
+      <div class="app-dialog__body">
+        <p data-claim-who></p>
+        <div class="alert alert--error" role="alert" data-dialog-error hidden></div>
+        <div data-confirm-fields>
+          <p class="field__hint" style="margin-bottom:12px">Only confirm once you've found this TrxID in your bKash app. If they sent a different amount, change it below.</p>
+          <div class="form-row">
+            <div class="field"><label class="field__label" for="cl-amount">Amount received (৳)</label><input class="input" id="cl-amount" name="amount" type="number" min="1" step="1" inputmode="numeric"></div>
+            <div class="field"><label class="field__label" for="cl-months">Months it covers</label><select class="select" id="cl-months" name="months"></select></div>
+          </div>
+          <p class="field__hint" data-claim-preview></p>
+        </div>
+        <div data-reject-fields hidden>
+          <div class="field"><label class="field__label" for="cl-reason">Why? (the member sees this)</label><textarea class="textarea" id="cl-reason" name="reason" maxlength="300" rows="3"></textarea></div>
+          <div class="reason-chips">
+            <button class="btn btn--ghost btn--sm" type="button" data-reason="We couldn't find this Transaction ID in our bKash account">TrxID not found</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-reason="The amount we received doesn't match">Wrong amount</button>
+            <button class="btn btn--ghost btn--sm" type="button" data-reason="The payment came from a different number">Different number</button>
+          </div>
+        </div>
+      </div>
+      <div class="app-dialog__foot">
+        <span class="spacer"></span>
+        <button class="btn btn--ghost btn--sm" type="button" data-close>Cancel</button>
+        <button class="btn btn--primary btn--sm" type="submit">Confirm payment</button>
       </div>
     </form>
   </dialog>

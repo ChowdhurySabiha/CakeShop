@@ -375,3 +375,26 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .guide-list { color: var(--ink-2); font-size: var(--fs-sm); margin: 0; }
 .guide-list li, .guide-tool__body ul li { list-style: disc; }
 .guide-list--num li { list-style: decimal; }
+
+/* ---------------------------------------------------------------- bKash payment */
+.pay-status { margin-top: 14px; }
+.bkash-pay { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); text-align: left; }
+.bkash-pay h3 { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 12px; }
+.bkash-steps { margin: 14px 0 16px; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: var(--fs-sm); }
+.bkash-steps li { list-style: decimal; }
+.bkash-steps .btn { margin-left: 6px; padding-block: 2px; }
+.bkash-num { font-size: 1.05rem; letter-spacing: .02em; color: var(--ink); }
+.claim-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.claims-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.claims-head h2 { margin-bottom: 0; }
+.claims-head .select { width: auto; }
+.claims-card { margin-bottom: 22px; }
+.section-h { font-family: var(--font-display); font-size: 1.25rem; margin: 6px 0 12px; }
+.trx { font-size: .9em; letter-spacing: .03em; }
+.icon-btn--sm { width: 28px; height: 28px; font-size: 14px; vertical-align: middle; }
+.reason-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.alert--warn { background: #FBEBD0; color: #7A4B0B; border-color: #EBC98A; }
+.chip--checking  { background: #FBEBD0; color: #7A4B0B; }
+.alert--row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.alert a.btn { text-decoration: none; word-break: normal; }
+.nowrap { white-space: nowrap; }

@@ -120,6 +120,8 @@ async function api(request, env, url) {
     ["GET", "/api/me", me],
     ["POST", "/api/billing/test-pay", testPay],
     ["GET", "/api/billing/payments", listPayments],
+    ["GET", "/api/billing/bkash", bkashStatus],
+    ["POST", "/api/billing/bkash", submitClaim],
     ["GET", "/api/settings", getSettings],
     ["PUT", "/api/settings", putSettings],
     ["GET", "/api/orders", listOrders],
@@ -130,6 +132,9 @@ async function api(request, env, url) {
     ["GET", "/api/admin/overview", adminOverview],
     ["GET", "/api/admin/users", adminUsers],
     ["GET", "/api/admin/payments", adminPayments],
+    ["GET", "/api/admin/claims", adminClaims],
+    ["GET", "/api/admin/config", adminGetConfig],
+    ["PUT", "/api/admin/config", adminPutConfig],
   ];
   for (const [m, p, handler] of routes) {
     if (m === method && p === path) return handler(request, env, url);
@@ -148,6 +153,9 @@ async function api(request, env, url) {
     const action = m[2] || "";
     if (method === "GET" && !action) return adminUser(request, env, id);
     if (method === "POST" && ADMIN_ACTIONS[action]) return ADMIN_ACTIONS[action](request, env, id, url);
+  }
+  if ((m = path.match(/^\/api\/admin\/claims\/(\d+)\/(confirm|reject)$/)) && method === "POST") {
+    return (m[2] === "confirm" ? confirmClaim : rejectClaim)(request, env, Number(m[1]));
   }
   if ((m = path.match(/^\/api\/public\/form\/([a-z0-9-]{3,60})$/))) {
     if (method === "GET") return publicForm(env, m[1]);
@@ -266,16 +274,19 @@ const price = (env) => Number(env.PRICE_BDT || 650);
 const trialDays = (env) => Number(env.TRIAL_DAYS || 30);
 
 // state: "trial" | "active" | "due" | "suspended" | "admin"
+// "checking": their paid time has run out, but a bKash payment they sent is
+// waiting for the admin to check it, so they keep access until grace_until.
 function billing(user, env) {
   const now = Date.now();
   const accessUntil = Math.max(user.trial_ends_at, user.paid_until || 0);
+  const graceUntil = user.grace_until && user.grace_until > now ? user.grace_until : null;
   const isAdmin = user.role === "admin";
   const suspended = !isAdmin && Boolean(user.suspended_at);
-  const active = isAdmin || (!suspended && now < accessUntil);
+  const active = isAdmin || (!suspended && (now < accessUntil || Boolean(graceUntil)));
   let state = "trial";
   if (isAdmin) state = "admin";
   else if (suspended) state = "suspended";
-  else if (now >= accessUntil) state = "due";
+  else if (now >= accessUntil) state = graceUntil ? "checking" : "due";
   else if (user.paid_until && user.paid_until > user.trial_ends_at) state = "active";
   return {
     state,
@@ -283,6 +294,7 @@ function billing(user, env) {
     trialEndsAt: user.trial_ends_at,
     paidUntil: user.paid_until,
     accessUntil,
+    graceUntil,
     priceBdt: price(env),
     testMode: testMode(env),
   };
@@ -556,6 +568,7 @@ async function deleteAccount(request, env) {
 async function testPay(request, env) {
   if (!testMode(env)) fail(404, "Not found");
   const user = await requireUser(request, env);
+  if ((await getConfig(env)).bkashEnabled) fail(400, "Test payments are off now that bKash payments are switched on.");
   const now = Date.now();
   const start = Math.max(now, user.trial_ends_at, user.paid_until || 0);
   const end = start + 30 * DAY;
@@ -961,7 +974,7 @@ function monthStartBD(ms = Date.now(), monthsBack = 0) {
 
 const MEMBER_SQL = `
   SELECT u.id, u.email, u.name, u.slug, u.role, u.created_at, u.last_login_at, u.trial_ends_at, u.paid_until,
-         u.suspended_at, u.suspend_reason,
+         u.suspended_at, u.suspend_reason, u.grace_until,
          json_extract(s.data, '$.bakeryName') AS bakery_name,
          (SELECT COALESCE(SUM(amount), 0) FROM payments p WHERE p.user_id = u.id AND p.method != 'test') AS paid_total,
          (SELECT COUNT(*) FROM payments p WHERE p.user_id = u.id) AS payment_count
@@ -984,6 +997,7 @@ function adminMember(row, env) {
     status: b.state,
     suspendedAt: row.suspended_at,
     suspendReason: row.suspend_reason || "",
+    graceUntil: b.graceUntil,
     paidTotal: row.paid_total,
     paymentCount: row.payment_count,
   };
@@ -1002,7 +1016,7 @@ async function adminOverview(request, env) {
   const { results: members } = await env.DB.prepare(MEMBER_SQL + " ORDER BY u.created_at DESC").all();
   const list = members.map((r) => adminMember(r, env));
 
-  const counts = { total: list.length, trial: 0, active: 0, due: 0, suspended: 0 };
+  const counts = { total: list.length, trial: 0, active: 0, checking: 0, due: 0, suspended: 0 };
   for (const m of list) counts[m.status] = (counts[m.status] || 0) + 1;
 
   const sums = await env.DB.prepare(`
@@ -1027,9 +1041,12 @@ async function adminOverview(request, env) {
   }
 
   const week = now + 7 * DAY;
+  const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM payment_claims WHERE status = 'pending'").first();
   return json({
     priceBdt: price(env),
     testMode: testMode(env),
+    bkash: await getConfig(env),
+    pendingClaims: pending.n,
     counts,
     newThisMonth: list.filter((m) => m.createdAt >= thisMonth).length,
     newLast30Days: list.filter((m) => m.createdAt >= now - 30 * DAY).length,
@@ -1106,7 +1123,7 @@ const ADMIN_ACTIONS = {
     const start = Math.max(now, row.trial_ends_at, row.paid_until || 0);
     const end = start + months * 30 * DAY;
     await env.DB.batch([
-      env.DB.prepare("UPDATE users SET paid_until = ? WHERE id = ?").bind(end, id),
+      env.DB.prepare("UPDATE users SET paid_until = ?, grace_until = NULL WHERE id = ?").bind(end, id),
       env.DB.prepare(
         "INSERT INTO payments (user_id, email, amount, method, reference, note, period_start, period_end, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
       ).bind(id, row.email, amount, data.method, str(data.reference, 80) || null, str(data.note, 300) || null, start, end, now),
@@ -1122,3 +1139,163 @@ const ADMIN_ACTIONS = {
     return json({ link: await createLink(env, url, row.email, "reset"), hours: LINK_HOURS.reset });
   },
 };
+
+// ------------------------------------------------------------------ manual bKash payments
+// Members send money to the admin's bKash number, then submit the Transaction
+// ID (TrxID). The admin checks it in their bKash app and confirms or rejects it.
+const GRACE_DAYS = 3;
+const MAX_CLAIM_MONTHS = 12;
+const BKASH_TYPES = { personal: "Send Money", merchant: "Payment" };
+
+async function getConfig(env) {
+  const { results } = await env.DB.prepare("SELECT key, value FROM app_config").all();
+  const c = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  return {
+    bkashEnabled: c.bkash_enabled === "true" && Boolean(c.bkash_number),
+    bkashNumber: c.bkash_number || "",
+    bkashType: BKASH_TYPES[c.bkash_type] ? c.bkash_type : "personal",
+    bkashMethod: BKASH_TYPES[c.bkash_type] || BKASH_TYPES.personal,
+  };
+}
+
+// Bangladesh mobile number -> 01XXXXXXXXX, or "" if it isn't one.
+function bdMobile(v) {
+  let d = String(v || "").replace(/[\s\-()]/g, "");
+  if (d.startsWith("+")) d = d.slice(1);
+  if (d.startsWith("880")) d = d.slice(2);
+  return /^01[3-9]\d{8}$/.test(d) ? d : "";
+}
+
+const CLAIM_SQL = `
+  SELECT c.id, c.user_id AS userId, c.months, c.amount, c.trx_id AS trxId, c.sender, c.status, c.reason,
+         c.created_at AS createdAt, c.reviewed_at AS reviewedAt`;
+
+function claimOut(c) {
+  return { id: c.id, months: c.months, amount: c.amount, trxId: c.trxId, sender: c.sender, status: c.status, reason: c.reason || "", createdAt: c.createdAt, reviewedAt: c.reviewedAt };
+}
+
+async function bkashStatus(request, env) {
+  const user = await requireUser(request, env);
+  const cfg = await getConfig(env);
+  const { results } = await env.DB.prepare(CLAIM_SQL + " FROM payment_claims c WHERE c.user_id = ? ORDER BY c.created_at DESC LIMIT 10")
+    .bind(user.id).all();
+  const recentReject = await env.DB.prepare("SELECT 1 FROM payment_claims WHERE user_id = ? AND status = 'rejected' AND reviewed_at > ?")
+    .bind(user.id, Date.now() - 60 * DAY).first();
+  return json({
+    bkash: cfg.bkashEnabled ? { number: cfg.bkashNumber, method: cfg.bkashMethod } : null,
+    priceBdt: price(env),
+    graceDays: recentReject ? 0 : GRACE_DAYS,
+    claims: results.map(claimOut),
+  });
+}
+
+async function submitClaim(request, env) {
+  const user = await requireUser(request, env);
+  if (user.role === "admin") fail(400, "Admins don't pay.");
+  const cfg = await getConfig(env);
+  if (!cfg.bkashEnabled) fail(400, "bKash payments aren't switched on yet.");
+  const data = await body(request);
+  const months = Number(data.months);
+  if (!Number.isInteger(months) || months < 1 || months > MAX_CLAIM_MONTHS) fail(400, "Please choose how many months you paid for.");
+  const trxId = str(data.trxId, 40).toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9]{8,12}$/.test(trxId)) fail(400, "That doesn't look like a bKash Transaction ID. It's 10 letters and numbers, for example 9BC4D7E2F1, in your bKash app or SMS.");
+  const sender = bdMobile(data.sender);
+  if (!sender) fail(400, "Please enter the bKash number you paid from, for example 01712345678.");
+  await rateLimit(env, request, `claim:${user.id}`, 5, DAY);
+
+  const pending = await env.DB.prepare("SELECT id FROM payment_claims WHERE user_id = ? AND status = 'pending'").bind(user.id).first();
+  if (pending) fail(400, "We're still checking your last payment. You can send another once it's confirmed.");
+  const used = await env.DB.prepare(
+    "SELECT 1 FROM payment_claims WHERE trx_id = ?1 UNION ALL SELECT 1 FROM payments WHERE UPPER(reference) = ?1 LIMIT 1"
+  ).bind(trxId).first();
+  if (used) fail(400, "This Transaction ID has already been used. Please check it, or contact us if you think this is a mistake.");
+
+  // Keep them using their account while we check, unless a recent payment of theirs was rejected.
+  const now = Date.now();
+  const recentReject = await env.DB.prepare("SELECT 1 FROM payment_claims WHERE user_id = ? AND status = 'rejected' AND reviewed_at > ?")
+    .bind(user.id, now - 60 * DAY).first();
+  const grace = recentReject ? null : now + GRACE_DAYS * DAY;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO payment_claims (user_id, months, amount, trx_id, sender, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(user.id, months, months * price(env), trxId, sender, now),
+    env.DB.prepare("UPDATE users SET grace_until = ? WHERE id = ?").bind(grace, user.id),
+  ]);
+  const updated = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
+  return json({ user: publicUser(updated, env), grace: Boolean(grace) });
+}
+
+async function adminClaims(request, env, url) {
+  await requireAdmin(request, env);
+  const status = ["pending", "confirmed", "rejected"].includes(url.searchParams.get("status")) ? url.searchParams.get("status") : "pending";
+  const { results } = await env.DB.prepare(CLAIM_SQL + `, u.name, u.email, u.trial_ends_at AS trialEndsAt, u.paid_until AS paidUntil,
+         json_extract(s.data, '$.bakeryName') AS bakeryName
+    FROM payment_claims c JOIN users u ON u.id = c.user_id LEFT JOIN settings s ON s.user_id = u.id
+    WHERE c.status = ? ORDER BY c.created_at ${status === "pending" ? "ASC" : "DESC"} LIMIT 500`).bind(status).all();
+  return json({ claims: results.map((c) => ({ ...claimOut(c), userId: c.userId, name: c.name, email: c.email, bakeryName: c.bakeryName || "", trialEndsAt: c.trialEndsAt, paidUntil: c.paidUntil })) });
+}
+
+async function loadPendingClaim(env, id) {
+  const c = await env.DB.prepare("SELECT * FROM payment_claims WHERE id = ?").bind(id).first();
+  if (!c) fail(404, "That payment wasn't found.");
+  if (c.status !== "pending") fail(400, `This payment was already ${c.status}.`);
+  return c;
+}
+
+async function confirmClaim(request, env, id) {
+  await requireAdmin(request, env);
+  const data = await body(request);
+  const c = await loadPendingClaim(env, id);
+  const row = await loadMember(env, c.user_id);
+  // The admin can correct the amount if the member sent a different sum.
+  const amount = data.amount === undefined ? c.amount : money(data.amount);
+  if (!amount) fail(400, "Please enter the amount you received.");
+  const months = data.months === undefined ? c.months : Number(data.months);
+  if (!Number.isInteger(months) || months < 1 || months > MAX_CLAIM_MONTHS) fail(400, "Months must be between 1 and 12.");
+  const now = Date.now();
+  const start = Math.max(now, row.trial_ends_at, row.paid_until || 0);
+  const end = start + months * 30 * DAY;
+  // Mark it confirmed first, so two clicks can't add the months twice.
+  const claimed = await env.DB.prepare("UPDATE payment_claims SET status = 'confirmed', reviewed_at = ?, amount = ?, months = ? WHERE id = ? AND status = 'pending'")
+    .bind(now, amount, months, id).run();
+  if (!claimed.meta.changes) fail(400, "This payment was already checked.");
+  const pay = await env.DB.prepare(
+    "INSERT INTO payments (user_id, email, amount, method, reference, note, period_start, period_end, created_at) VALUES (?, ?, ?, 'bkash', ?, ?, ?, ?, ?) RETURNING id"
+  ).bind(c.user_id, row.email, amount, c.trx_id, `From ${c.sender}`, start, end, now).first();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE users SET paid_until = ?, grace_until = NULL WHERE id = ?").bind(end, c.user_id),
+    env.DB.prepare("UPDATE payment_claims SET payment_id = ? WHERE id = ?").bind(pay.id, id),
+  ]);
+  return json({ ok: true, paidUntil: end });
+}
+
+async function rejectClaim(request, env, id) {
+  await requireAdmin(request, env);
+  const data = await body(request);
+  const reason = str(data.reason, 300);
+  if (!reason) fail(400, "Please tell the member why, so they can fix it.");
+  const c = await loadPendingClaim(env, id);
+  const now = Date.now();
+  const done = await env.DB.prepare("UPDATE payment_claims SET status = 'rejected', reason = ?, reviewed_at = ? WHERE id = ? AND status = 'pending'")
+    .bind(reason, now, id).run();
+  if (!done.meta.changes) fail(400, "This payment was already checked.");
+  await env.DB.prepare("UPDATE users SET grace_until = NULL WHERE id = ?").bind(c.user_id).run();
+  return json({ ok: true });
+}
+
+async function adminGetConfig(request, env) {
+  await requireAdmin(request, env);
+  return json({ config: await getConfig(env) });
+}
+
+async function adminPutConfig(request, env) {
+  await requireAdmin(request, env);
+  const data = await body(request);
+  const number = bdMobile(data.bkashNumber);
+  if (data.bkashNumber && !number) fail(400, "Please enter your bKash number as 11 digits, for example 01712345678.");
+  const enabled = data.bkashEnabled === true;
+  if (enabled && !number) fail(400, "Add your bKash number before switching bKash payments on.");
+  const type = BKASH_TYPES[data.bkashType] ? data.bkashType : "personal";
+  const put = (k, v) => env.DB.prepare("INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)").bind(k, v);
+  await env.DB.batch([put("bkash_number", number), put("bkash_type", type), put("bkash_enabled", String(enabled))]);
+  return json({ config: await getConfig(env) });
+}

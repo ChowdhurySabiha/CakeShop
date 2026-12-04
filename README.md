@@ -56,12 +56,12 @@ Built with **plain HTML/CSS/JS** plus one **Cloudflare Worker** (`src/worker.js`
 | --- | --- | --- |
 | `PRICE_BDT` | `"650"` | Monthly price in taka |
 | `TRIAL_DAYS` | `"30"` | Length of the free first month |
-| `TEST_MODE` | `"true"` | Shows a **"Pay ৳650 (test)"** button that extends access 30 days **without real money**, and shows sign-up links on screen when no email key is set |
+| `TEST_MODE` | `"true"` | Shows sign-up links on screen when no email key is set, and, **only while bKash payments are off**, a **"Pay ৳650 (test)"** button that extends access 30 days without real money |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | `crumbwise.business@gmail.com`, `Crumbwise` | Sender of account emails |
 
-> **Warning:** while `TEST_MODE` is `"true"` on the live site, anyone can "pay" for free.
-> That's fine while you're testing. Turn it off (`"false"`) once a real payment gateway
-> (bKash / Visa) is connected.
+> **Warning:** while `TEST_MODE` is `"true"` and bKash payments are off, anyone can "pay" for
+> free with the test button. Switching bKash payments on in the admin area removes that button.
+> Keep `TEST_MODE` on until Brevo is set up, or sign-up links can't be delivered.
 
 Secret (set in the dashboard, never in the repo): `BREVO_API_KEY`. See section 4.
 
@@ -132,6 +132,16 @@ From a member's page you can:
 - **Make password reset link**: a one-hour link you can send them (for example on WhatsApp),
   useful while emails aren't set up.
 
+**bKash payments (manual):** in **Settings**, add your bKash number, choose Personal (members
+use Send Money) or Merchant (members use Payment), and tick **Accept bKash payments**.
+Members then see your number on their Subscription page, pay from their bKash app and submit
+the Transaction ID (TrxID) and the number they paid from. Each one appears under **Payments →
+bKash payments to check** (and on the dashboard). Find the TrxID in your bKash app, then
+**Confirm** (you can correct the amount or months) or **Reject** with a reason the member sees.
+While you check, the member keeps access for up to 3 days, unless a payment of theirs was
+rejected in the last 60 days. A TrxID can only be used once. Automatic bKash checkout (the
+bKash payment gateway API) can be added later, once a merchant account with API access is approved.
+
 **Make yourself the admin (one time):**
 1. Sign up on the live site (`/subscribe`) with the email you want to use as admin.
    Use a different email from any bakery account.
@@ -150,8 +160,10 @@ Admins don't need a subscription and aren't counted as members.
 - [x] D1 database created and its ID in `wrangler.jsonc`.
 - [ ] Deploy command applies migrations.
 - [ ] Brevo sender confirmed and `BREVO_API_KEY` set.
-- [ ] Real payment gateway connected (bKash / Visa) — not built yet.
-- [ ] `TEST_MODE` set to `"false"`.
+- [ ] bKash number added and **Accept bKash payments** switched on in admin Settings
+      (this removes the test payment button).
+- [ ] `TEST_MODE` set to `"false"` once Brevo is set up.
+- [ ] Automatic bKash checkout / Visa — not built yet.
 - [ ] Review `terms.html` (refund wording in section 6) and `privacy.html`.
 
 ## 7. Planning a Bangladesh edition and an international edition
